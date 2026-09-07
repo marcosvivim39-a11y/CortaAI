@@ -1,0 +1,183 @@
+import { supabase } from '../lib/supabase'
+import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/project'
+
+const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+
+async function authToken() {
+  const { data } = await supabase.auth.getSession()
+  const token = data.session?.access_token
+  if (!token) throw new Error('Sessão expirada. Entre novamente.')
+  return token
+}
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = await authToken()
+  const headers = new Headers(init.headers || {})
+  headers.set('Authorization', `Bearer ${token}`)
+  if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
+
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers })
+  const text = await response.text()
+  let data: any = null
+  if (text) {
+    try { data = JSON.parse(text) } catch { data = { detail: text } }
+  }
+  if (!response.ok) {
+    throw new Error(data?.detail || data?.error || `Erro ${response.status} na API local.`)
+  }
+  return data as T
+}
+
+export async function getVideoPreviewUrl(videoId: string) {
+  const data = await api<{ ok: boolean; url: string; expires_in: number }>(
+    `/videos/${encodeURIComponent(videoId)}/preview-token`,
+    { method: 'POST' },
+  )
+  const path = data.url.startsWith('/') ? data.url : `/${data.url}`
+  return `${API_BASE}${path}`
+}
+
+export async function getProjectClipMetadata(projectId: string) {
+  const data = await api<{ items: ClipExtraMetadata[] }>(`/projects/${encodeURIComponent(projectId)}/clip-metadata`)
+  return data.items || []
+}
+
+export async function getEditorState(clipId: string) {
+  return api<{ state: EditorState | null }>(`/editor/state/${encodeURIComponent(clipId)}`)
+}
+
+export async function saveEditorState(clipId: string, state: EditorState) {
+  return api<{ ok: boolean }>(`/editor/state/${encodeURIComponent(clipId)}`, {
+    method: 'PUT',
+    body: JSON.stringify(state),
+  })
+}
+
+export async function renderEditedClip(clipId: string, state: EditorState) {
+  return api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
+    method: 'POST',
+    body: JSON.stringify(state),
+  })
+}
+
+export async function getSchedules() {
+  const data = await api<{ items: ScheduleItem[] }>('/schedules')
+  return data.items || []
+}
+
+export async function createSchedule(input: {
+  project_id: string
+  clip_id: string
+  platform: 'tiktok' | 'instagram' | 'youtube'
+  scheduled_at: string
+  caption: string
+}) {
+  return api<{ item: ScheduleItem }>('/schedules', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export async function deleteSchedule(id: string) {
+  return api<{ ok: boolean }>(`/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function runSchedule(id: string) {
+  return api<{ item: ScheduleItem }>(`/schedules/${encodeURIComponent(id)}/run`, { method: 'POST' })
+}
+
+export interface DeleteProjectResult {
+  ok: boolean
+  project_id: string
+  deleted: {
+    projects: number
+    videos: number
+    jobs: number
+    clips: number
+    schedules: number
+    editor_states: number
+    local_files: number
+    storage_files: number
+  }
+  storage_warnings: string[]
+}
+
+export async function deleteProjectCompletely(projectId: string) {
+  return api<DeleteProjectResult>(`/projects/${encodeURIComponent(projectId)}`, {
+    method: 'DELETE',
+  })
+}
+
+
+export interface WorkerStatus {
+  online: boolean
+  state: 'starting' | 'idle' | 'busy' | 'offline' | string
+  busy: boolean
+  last_seen_seconds: number | null
+}
+
+export async function getWorkerStatus() {
+  return api<WorkerStatus>('/worker/status')
+}
+
+// ===== CORTAAI_MAINTENANCE_V1 =====
+
+export interface MaintenanceOverview {
+  ok: boolean
+  generated_at: string
+
+  api: {
+    online: boolean
+    service: string
+  }
+
+  worker: {
+    online: boolean
+    state: string
+    busy: boolean
+    last_seen_seconds: number | null
+  }
+
+  jobs: {
+    total: number
+    queued: number
+    active: number
+    completed: number
+    failed: number
+  }
+
+  disk: {
+    total_gb: number
+    used_gb: number
+    free_gb: number
+    used_percent: number
+  }
+
+  recent_errors: Array<{
+    id: string
+    project_id?: string | null
+    status?: string | null
+    progress?: number | null
+    current_step?: string | null
+    error_message?: string | null
+    updated_at?: string | null
+  }>
+}
+
+export async function getMaintenanceOverview() {
+  return api<MaintenanceOverview>(
+    '/admin/maintenance/overview'
+  )
+}
+
+// ===== /CORTAAI_MAINTENANCE_V1 =====
+
+export async function getClipPreviewUrl(clipId: string) {
+  const data = await api<{ ok: boolean; url: string; expires_in: number }>(
+    `/clips/${encodeURIComponent(clipId)}/preview-token`,
+    { method: 'POST' },
+  )
+
+  const path = data.url.startsWith('/') ? data.url : `/${data.url}`
+  return `${API_BASE}${path}`
+}
