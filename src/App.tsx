@@ -12,13 +12,15 @@ import Settings from './pages/Settings'
 import Maintenance from './pages/Maintenance'
 import AppLayout from './layouts/AppLayout'
 import ProtectedRoute from './components/ProtectedRoute'
+import Privacy from './pages/Privacy'
+import Terms from './pages/Terms'
 
 export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<Signup />} />
+      <Route path="/signup" element={<Signup />} />`r`n      <Route path="/privacy" element={<Privacy />} />`r`n      <Route path="/terms" element={<Terms />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
