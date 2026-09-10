@@ -4,6 +4,7 @@ import { CalendarClock, Check, Copy, Download, Pencil } from 'lucide-react'
 import { getClips, getSignedClipUrl } from '../services/projects'
 import { getProjectClipMetadata } from '../services/localApi'
 import type { ClipExtraMetadata, ClipRow } from '../types/project'
+import '../results-redesign.css'
 
 type ClipWithUrl = ClipRow & { signedUrl?: string }
 
