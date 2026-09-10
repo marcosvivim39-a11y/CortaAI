@@ -15,6 +15,72 @@ function cortaScoreLabel(score: number) {
   return 'Pode melhorar'
 }
 
+function normalizedTitle(value?: string | null) {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function clipInterval(clip: ClipRow) {
+  const start = Number(clip.start_seconds)
+  const explicitEnd = Number(clip.end_seconds)
+  const duration = Number(clip.duration_seconds)
+  const end = Number.isFinite(explicitEnd) && explicitEnd > start
+    ? explicitEnd
+    : start + (Number.isFinite(duration) && duration > 0 ? duration : 0)
+
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null
+  return { start, end, duration: end - start }
+}
+
+function temporalOverlap(a: ClipRow, b: ClipRow) {
+  if (a.video_id !== b.video_id) return 0
+  const ia = clipInterval(a)
+  const ib = clipInterval(b)
+  if (!ia || !ib) return 0
+
+  const intersection = Math.max(0, Math.min(ia.end, ib.end) - Math.max(ia.start, ib.start))
+  const shortest = Math.min(ia.duration, ib.duration)
+  return shortest > 0 ? intersection / shortest : 0
+}
+
+function isNearDuplicate(a: ClipRow, b: ClipRow) {
+  const overlap = temporalOverlap(a, b)
+  if (overlap >= 0.85) return true
+
+  const titleA = normalizedTitle(a.title)
+  const titleB = normalizedTitle(b.title)
+  if (!titleA || titleA !== titleB || a.video_id !== b.video_id) return false
+
+  const ia = clipInterval(a)
+  const ib = clipInterval(b)
+  if (!ia || !ib) return false
+  const centerA = (ia.start + ia.end) / 2
+  const centerB = (ib.start + ib.end) / 2
+  return Math.abs(centerA - centerB) <= 5
+}
+
+function dedupeClips(rows: ClipRow[]) {
+  const kept: ClipRow[] = []
+
+  for (const clip of rows) {
+    const duplicateIndex = kept.findIndex(existing => isNearDuplicate(existing, clip))
+    if (duplicateIndex < 0) {
+      kept.push(clip)
+      continue
+    }
+
+    const existingScore = Number(kept[duplicateIndex].score || 0)
+    const candidateScore = Number(clip.score || 0)
+    if (candidateScore > existingScore) kept[duplicateIndex] = clip
+  }
+
+  return kept
+}
+
 export default function Results() {
   const { id } = useParams()
   const [clips, setClips] = useState<ClipWithUrl[]>([])
@@ -29,7 +95,7 @@ export default function Results() {
 
     ;(async () => {
       try {
-        const rows = await getClips(id)
+        const rows = dedupeClips(await getClips(id))
         const withUrls = await Promise.all(rows.map(async clip => ({
           ...clip,
           signedUrl: clip.storage_path ? await getSignedClipUrl(clip.storage_path) : undefined,
