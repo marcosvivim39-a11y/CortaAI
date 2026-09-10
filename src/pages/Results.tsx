@@ -47,38 +47,58 @@ function temporalOverlap(a: ClipRow, b: ClipRow) {
   return shortest > 0 ? intersection / shortest : 0
 }
 
+function titleSimilarity(a?: string | null, b?: string | null) {
+  const wordsA = new Set(normalizedTitle(a).split(' ').filter(word => word.length >= 3))
+  const wordsB = new Set(normalizedTitle(b).split(' ').filter(word => word.length >= 3))
+  if (!wordsA.size || !wordsB.size) return 0
+
+  let intersection = 0
+  for (const word of wordsA) {
+    if (wordsB.has(word)) intersection += 1
+  }
+
+  const union = new Set([...wordsA, ...wordsB]).size
+  return union > 0 ? intersection / union : 0
+}
+
 function isNearDuplicate(a: ClipRow, b: ClipRow) {
   const overlap = temporalOverlap(a, b)
-  if (overlap >= 0.85) return true
 
-  const titleA = normalizedTitle(a.title)
-  const titleB = normalizedTitle(b.title)
-  if (!titleA || titleA !== titleB || a.video_id !== b.video_id) return false
+  // Quando a maior parte do menor corte já está contida no outro, mostrar os dois
+  // como resultados independentes passa sensação de repetição mesmo com títulos diferentes.
+  if (overlap >= 0.7) return true
+
+  if (a.video_id !== b.video_id) return false
+  const similarity = titleSimilarity(a.title, b.title)
+  if (similarity < 0.75) return false
 
   const ia = clipInterval(a)
   const ib = clipInterval(b)
   if (!ia || !ib) return false
   const centerA = (ia.start + ia.end) / 2
   const centerB = (ib.start + ib.end) / 2
-  return Math.abs(centerA - centerB) <= 5
+  return Math.abs(centerA - centerB) <= 12
 }
 
 function dedupeClips(rows: ClipRow[]) {
+  // Seleciona primeiro os candidatos mais fortes. Assim, quando dois cortes contam
+  // praticamente o mesmo momento, fica o de maior CortaScore em vez do primeiro no tempo.
+  const ranked = [...rows].sort((a, b) => {
+    const scoreDiff = Number(b.score || 0) - Number(a.score || 0)
+    if (scoreDiff !== 0) return scoreDiff
+    return Number(a.start_seconds || 0) - Number(b.start_seconds || 0)
+  })
+
   const kept: ClipRow[] = []
-
-  for (const clip of rows) {
-    const duplicateIndex = kept.findIndex(existing => isNearDuplicate(existing, clip))
-    if (duplicateIndex < 0) {
+  for (const clip of ranked) {
+    if (!kept.some(existing => isNearDuplicate(existing, clip))) {
       kept.push(clip)
-      continue
     }
-
-    const existingScore = Number(kept[duplicateIndex].score || 0)
-    const candidateScore = Number(clip.score || 0)
-    if (candidateScore > existingScore) kept[duplicateIndex] = clip
   }
 
-  return kept
+  // A tela continua previsível para edição: depois de escolher os melhores momentos
+  // distintos, apresenta os resultados na ordem em que acontecem no vídeo.
+  return kept.sort((a, b) => Number(a.start_seconds || 0) - Number(b.start_seconds || 0))
 }
 
 export default function Results() {
