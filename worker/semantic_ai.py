@@ -21,7 +21,9 @@ def _env(name: str, default: str = "") -> str:
 def semantic_ai_status() -> dict:
     key = _env("GEMINI_API_KEY")
     provider = _env("CORTAAI_AI_PROVIDER", "gemini" if key else "heuristic").lower()
-    model = _env("GEMINI_MODEL", "gemini-3.7-flash")
+    # Modelo padrao alinhado ao modelo ja validado no ambiente do projeto.
+    # Continua podendo ser sobrescrito por GEMINI_MODEL no .env.
+    model = _env("GEMINI_MODEL", "gemini-3.5-flash")
     return {
         "provider": provider,
         "model": model,
@@ -95,27 +97,48 @@ def rerank_candidates_with_ai(
     }.get(str(mode or "best").lower(), "priorize retencao, clareza e payoff")
 
     system = (
-        "Voce e o seletor semantico do CortaAI. "
+        "Voce e o diretor de narrativa e seletor semantico do CortaAI. "
         "Escolha trechos curtos que funcionem sozinhos como Shorts/Reels/TikTok. "
+        "Cada corte forte deve parecer uma mini-historia completa: gancho no inicio, "
+        "desenvolvimento compreensivel no meio e payoff ou conclusao no final. "
         "Avalie significado e contexto, nao apenas palavras-chave. "
+        "Nao selecione dois candidatos que contem essencialmente o mesmo momento, "
+        "mesmo quando usam palavras ou titulos diferentes. "
         "Nao revele raciocinio interno; retorne somente JSON com notas e motivos curtos."
     )
 
     user = {
-        "task": "Ranquear candidatos de cortes de video",
+        "task": "Ranquear candidatos de cortes de video com arco narrativo completo",
         "requested_count": int(count),
         "target_duration_seconds": int(target_duration),
         "mode": str(mode or "best"),
         "mode_goal": mode_hint,
+        "selection_rules": [
+            "avalie o corte inteiro, nao somente a frase mais chamativa",
+            "o inicio precisa contextualizar rapidamente e gerar curiosidade",
+            "o meio precisa desenvolver a ideia sem depender do video anterior",
+            "o final precisa entregar resposta, consequencia, virada ou conclusao",
+            "prefira um corte completo a um corte mais chamativo que termina sem payoff",
+            "entre candidatos que contam o mesmo acontecimento, mantenha somente o melhor",
+            "os cortes finais devem representar momentos diferentes do video",
+        ],
         "criteria": [
             "gancho compreensivel nos primeiros segundos",
             "ideia completa sem depender do trecho anterior",
+            "desenvolvimento com contexto suficiente para entender o assunto",
             "tensao, curiosidade, surpresa, emocao ou utilidade",
             "payoff ou conclusao clara",
-            "boa chance de reter atencao",
-            "evitar candidatos repetitivos ou quase iguais",
+            "boa chance de reter atencao ate o final",
+            "evitar candidatos repetitivos, equivalentes ou quase iguais",
             "penalizar trechos que comecam no meio de uma ideia",
+            "penalizar trechos que terminam antes da resposta ou conclusao",
         ],
+        "score_guide": {
+            "90-100": "mini-historia muito forte com gancho, desenvolvimento e payoff claros",
+            "75-89": "bom corte independente, com arco quase completo",
+            "60-74": "interessante, mas com contexto, inicio ou final mais fraco",
+            "0-59": "dependente de contexto, repetitivo, incompleto ou sem payoff",
+        },
         "output_schema": {
             "ranking": [
                 {
