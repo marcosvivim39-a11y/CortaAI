@@ -2,10 +2,13 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .clip-card-final {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   overflow: hidden;
   border: 1px solid rgba(91, 76, 240, 0.12);
   border-radius: 24px;
@@ -14,7 +17,8 @@
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
-.clip-card-final:hover {
+.clip-card-final:hover,
+.clip-card-final:focus-within {
   transform: translateY(-4px);
   border-color: rgba(91, 76, 240, 0.30);
   box-shadow: 0 24px 64px rgba(68, 55, 150, 0.16);
@@ -40,6 +44,7 @@
 
 .clip-card-final .clip-meta {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 14px;
   padding: 20px;
@@ -101,21 +106,32 @@
 }
 
 .clip-card-final .clip-title {
+  display: -webkit-box;
+  min-height: 45px;
   margin: 2px 0 0;
+  overflow: hidden;
   color: #17142f;
   font-size: 18px;
   line-height: 1.25;
   letter-spacing: -0.025em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .clip-card-final .clip-description {
+  display: -webkit-box;
+  min-height: 61px;
   margin: -4px 0 0;
+  overflow: hidden;
   color: #746f88;
   font-size: 13px;
   line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .clip-card-final .clip-hashtags {
+  min-height: 74px;
   padding: 12px;
   border: 1px solid #e7e3fa;
   border-radius: 14px;
@@ -141,7 +157,12 @@
 }
 
 .clip-card-final .btn-primary.wide {
-  margin-top: 2px;
+  margin-top: auto;
+}
+
+.clip-card-final a.wide,
+.clip-card-final button.wide {
+  justify-content: center;
 }
 
 @media (max-width: 1180px) {
@@ -157,10 +178,17 @@
   }
 
   .clip-card-final {
+    height: auto;
     border-radius: 20px;
   }
 
   .clip-card-final .vertical-preview {
     max-height: 70vh;
+  }
+
+  .clip-card-final .clip-title,
+  .clip-card-final .clip-description,
+  .clip-card-final .clip-hashtags {
+    min-height: 0;
   }
 }
