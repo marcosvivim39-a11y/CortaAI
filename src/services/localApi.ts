@@ -3,6 +3,8 @@ import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/proj
 
 const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 
+const clipPreviewCache = new Map<string, { url: string; expiresAt: number }>()
+
 async function authToken() {
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
@@ -173,11 +175,22 @@ export async function getMaintenanceOverview() {
 // ===== /CORTAAI_MAINTENANCE_V1 =====
 
 export async function getClipPreviewUrl(clipId: string) {
+  const cached = clipPreviewCache.get(clipId)
+  if (cached && cached.expiresAt > Date.now()) return cached.url
+
   const data = await api<{ ok: boolean; url: string; expires_in: number }>(
     `/clips/${encodeURIComponent(clipId)}/preview-token`,
     { method: 'POST' },
   )
 
   const path = data.url.startsWith('/') ? data.url : `/${data.url}`
-  return `${API_BASE}${path}`
+  const url = `${API_BASE}${path}`
+  const lifetimeMs = Math.max(5, Number(data.expires_in || 0) - 15) * 1000
+
+  clipPreviewCache.set(clipId, {
+    url,
+    expiresAt: Date.now() + lifetimeMs,
+  })
+
+  return url
 }
