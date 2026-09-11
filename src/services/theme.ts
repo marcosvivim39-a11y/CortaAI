@@ -4,7 +4,7 @@ const STORAGE_KEY = 'cortaai-theme'
 
 export function getThemePreference(): ThemePreference {
   const value = window.localStorage.getItem(STORAGE_KEY)
-  return value === 'light' || value === 'dark' || value === 'system' ? value : 'system'
+  return value === 'light' || value === 'dark' || value === 'system' ? value : 'light'
 }
 
 export function resolveTheme(preference: ThemePreference): 'light' | 'dark' {
