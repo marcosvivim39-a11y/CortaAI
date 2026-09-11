@@ -117,7 +117,10 @@ function persistentRenderCacheKey(key: string) {
 
 function readPersistentRenderCache(key: string) {
   try {
-    const raw = sessionStorage.getItem(persistentRenderCacheKey(key))
+    const storageKey = persistentRenderCacheKey(key)
+    // localStorage keeps an identical export reusable after F5/reopening the app.
+    // sessionStorage is checked once for caches created by older builds.
+    const raw = localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey)
     if (!raw) return null
 
     const cached = JSON.parse(raw) as {
@@ -131,9 +134,14 @@ function readPersistentRenderCache(key: string) {
       !cached.result?.storage_path ||
       !cached.result?.filename
     ) {
-      sessionStorage.removeItem(persistentRenderCacheKey(key))
+      localStorage.removeItem(storageKey)
+      sessionStorage.removeItem(storageKey)
       return null
     }
+
+    // Migrate a valid cache from the previous per-tab storage without rerendering.
+    localStorage.setItem(storageKey, raw)
+    sessionStorage.removeItem(storageKey)
 
     return {
       result: {
@@ -156,7 +164,7 @@ function writePersistentRenderCache(
   },
 ) {
   try {
-    sessionStorage.setItem(persistentRenderCacheKey(key), JSON.stringify(cached))
+    localStorage.setItem(persistentRenderCacheKey(key), JSON.stringify(cached))
   } catch {
     // Se o storage estiver indisponível, o cache em memória continua funcionando.
   }
