@@ -161,11 +161,14 @@ export default function Results() {
   if (loading) return <div className="page"><p>Carregando resultados...</p></div>
 
   return (
-    <div className="page">
-      <span className="muted">Projeto concluído</span>
-      <div className="page-top">
-        <h1>{clips.length} {clips.length === 1 ? 'corte encontrado' : 'cortes encontrados'}</h1>
-        <Link className="btn-soft" to="/schedule"><CalendarClock size={17}/> Agendamentos</Link>
+    <div className="page results-page">
+      <div className="results-hero">
+        <div>
+          <span className="results-eyebrow">Projeto concluído</span>
+          <h1>{clips.length} {clips.length === 1 ? 'corte encontrado' : 'cortes encontrados'}</h1>
+          <p>Momentos independentes escolhidos pelo CortaAI, prontos para revisar, editar e publicar.</p>
+        </div>
+        <Link className="btn-soft results-schedule-link" to="/schedule"><CalendarClock size={17}/> Agendamentos</Link>
       </div>
 
       {error && <div className="form-error">{error}</div>}
@@ -222,19 +225,23 @@ export default function Results() {
                   </div>
                 )}
 
-                <Link className="btn-primary wide" to={`/projects/${id}/clips/${clip.id}/edit`}>
-                  <Pencil size={17}/> Editar corte
-                </Link>
+                <div className="clip-actions-final">
+                  <Link className="btn-primary wide clip-edit-action" to={`/projects/${id}/clips/${clip.id}/edit`}>
+                    <Pencil size={17}/> Editar corte
+                  </Link>
 
-                <Link className="btn-soft wide" to={`/schedule?clip=${encodeURIComponent(clip.id)}&project=${encodeURIComponent(id || '')}`}>
-                  <CalendarClock size={17}/> Agendar
-                </Link>
+                  <div className="clip-secondary-actions">
+                    <Link className="btn-soft wide" to={`/schedule?clip=${encodeURIComponent(clip.id)}&project=${encodeURIComponent(id || '')}`}>
+                      <CalendarClock size={17}/> Agendar
+                    </Link>
 
-                {clip.signedUrl && (
-                  <a className="btn-soft wide" href={clip.signedUrl} download>
-                    <Download size={17}/> Baixar corte
-                  </a>
-                )}
+                    {clip.signedUrl && (
+                      <a className="btn-soft wide" href={clip.signedUrl} download>
+                        <Download size={17}/> Baixar
+                      </a>
+                    )}
+                  </div>
+                </div>
               </div>
             </article>
           )
