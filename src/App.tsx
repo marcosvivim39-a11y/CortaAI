@@ -20,7 +20,9 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/signup" element={<Signup />} />`r`n      <Route path="/privacy" element={<Privacy />} />`r`n      <Route path="/terms" element={<Terms />} />
+      <Route path="/signup" element={<Signup />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/terms" element={<Terms />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
