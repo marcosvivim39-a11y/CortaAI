@@ -64,6 +64,19 @@ export async function saveEditorState(clipId: string, state: EditorState) {
   })
 }
 
+function compactCacheHash(value: string) {
+  // Two independent 32-bit accumulators keep the persistent cache key short even
+  // when the editor state contains a large avatar data URL.
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    h1 = Math.imul(h1 ^ code, 0x01000193)
+    h2 = Math.imul(h2 ^ code, 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`
+}
+
 function editorRenderKey(clipId: string, state: EditorState) {
   const renderState = { ...state }
   delete renderState.last_export_storage_path
@@ -108,7 +121,8 @@ function editorRenderKey(clipId: string, state: EditorState) {
     renderState.templateWatermarkY = 6
   }
 
-  return `${clipId}:${JSON.stringify(renderState)}`
+  const serialized = JSON.stringify(renderState)
+  return `${clipId}:${compactCacheHash(serialized)}`
 }
 
 function persistentRenderCacheKey(key: string) {
