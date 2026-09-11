@@ -97,9 +97,12 @@ function dedupeClips(rows: ClipRow[]) {
     }
   }
 
-  // A tela continua previsível para edição: depois de escolher os melhores momentos
-  // distintos, apresenta os resultados na ordem em que acontecem no vídeo.
-  return kept.sort((a, b) => Number(a.start_seconds || 0) - Number(b.start_seconds || 0))
+  // A tela final apresenta no máximo três resultados independentes, todos com o
+  // mesmo peso visual. Depois da seleção por força, a ordem cronológica só facilita
+  // localizar cada momento no vídeo original; ela não representa uma sequência.
+  return kept
+    .slice(0, 3)
+    .sort((a, b) => Number(a.start_seconds || 0) - Number(b.start_seconds || 0))
 }
 
 export default function Results() {
@@ -167,9 +170,9 @@ export default function Results() {
       )}
 
       <div className="clips-grid clips-grid-final">
-        {clips.map((clip, index) => {
+        {clips.map(clip => {
           const extra = extraMap.get(clip.id)
-          const title = extra?.title || clip.title || `Corte ${index + 1}`
+          const title = extra?.title || clip.title || 'Corte selecionado'
           const description = extra?.description || 'Corte selecionado automaticamente pelo CortaAI.'
           const hashtags = extra?.hashtags?.length ? extra.hashtags : (clip.hashtags || [])
 
@@ -178,7 +181,7 @@ export default function Results() {
               <div className="vertical-preview">
                 {clip.signedUrl
                   ? <video controls preload="metadata" src={clip.signedUrl}/>
-                  : <div className="caption-pill">Corte {index + 1}</div>}
+                  : <div className="caption-pill">Prévia indisponível</div>}
               </div>
 
               <div className="clip-meta">
