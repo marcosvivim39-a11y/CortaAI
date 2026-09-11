@@ -28,7 +28,6 @@
   position: relative;
   width: 100%;
   aspect-ratio: 9 / 16;
-  max-height: 560px;
   overflow: hidden;
   background: linear-gradient(160deg, #17142f, #2d2467);
   border-radius: 0;
@@ -180,10 +179,6 @@
   .clip-card-final {
     height: auto;
     border-radius: 20px;
-  }
-
-  .clip-card-final .vertical-preview {
-    max-height: 70vh;
   }
 
   .clip-card-final .clip-title,
