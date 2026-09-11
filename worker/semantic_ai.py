@@ -4,6 +4,7 @@ import json
 import os
 import re
 import unicodedata
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import requests
@@ -86,10 +87,15 @@ def _compact_candidate(candidate: dict, index: int) -> dict:
     }
 
 
-def _content_tokens(value: str) -> set[str]:
+def _normalized_for_similarity(value: str) -> str:
     normalized = unicodedata.normalize("NFKD", str(value or "").lower())
     normalized = "".join(char for char in normalized if not unicodedata.combining(char))
-    words = re.findall(r"[a-z0-9]+", normalized)
+    return " ".join(re.findall(r"[a-z0-9]+", normalized))
+
+
+def _content_tokens(value: str) -> set[str]:
+    normalized = _normalized_for_similarity(value)
+    words = normalized.split()
     stop = {
         "a", "o", "e", "de", "da", "do", "das", "dos", "em", "um", "uma",
         "que", "para", "por", "com", "no", "na", "nos", "nas", "eu", "voce",
@@ -100,8 +106,16 @@ def _content_tokens(value: str) -> set[str]:
 
 
 def _looks_semantically_repeated(a: dict, b: dict) -> bool:
-    left = _content_tokens(a.get("text") or "")
-    right = _content_tokens(b.get("text") or "")
+    left_text = _normalized_for_similarity(a.get("text") or "")
+    right_text = _normalized_for_similarity(b.get("text") or "")
+
+    if left_text and right_text:
+        sequence_similarity = SequenceMatcher(None, left_text, right_text).ratio()
+        if sequence_similarity >= 0.74:
+            return True
+
+    left = _content_tokens(left_text)
+    right = _content_tokens(right_text)
     if not left or not right:
         return False
     intersection = len(left & right)
@@ -252,8 +266,8 @@ def rerank_candidates_with_ai(
             selected_candidates.append(candidate)
 
         # A IA pode devolver poucos itens ou perder candidatos ao remover repetidos.
-        # Como o pool já chega em ordem de força heurística, completamos somente com
-        # candidatos ainda não avaliados e semanticamente distintos dos já escolhidos.
+        # Como o pool ja chega em ordem de forca heuristica, completamos somente com
+        # candidatos ainda nao avaliados, semanticamente distintos e com arco local.
         fallback_added = 0
         if len(clean) < int(count):
             for idx, candidate in enumerate(pool):
@@ -265,11 +279,13 @@ def rerank_candidates_with_ai(
                 if any(_looks_semantically_repeated(candidate, previous) for previous in selected_candidates):
                     duplicate_skips += 1
                     continue
+                if float(candidate.get("arc_bonus") or 0) <= 0:
+                    continue
                 score = max(0.0, min(100.0, float(candidate.get("score") or 0)))
                 clean.append({
                     "id": idx,
                     "score": round(score, 1),
-                    "reason": "Complemento local: candidato forte e diferente dos cortes ja selecionados.",
+                    "reason": "Complemento local: candidato distinto com arco narrativo detectado.",
                 })
                 selected_candidates.append(candidate)
                 fallback_added += 1
