@@ -10,6 +10,7 @@ const editorRenderCache = new Map<string, {
   result: { ok: boolean; storage_path: string; filename: string }
   expiresAt: number
 }>()
+const editorRenderInFlight = new Map<string, Promise<{ ok: boolean; storage_path: string; filename: string }>>()
 const EDITOR_RENDER_CACHE_TTL_MS = 30 * 60 * 1000
 const EDITOR_RENDER_CACHE_PREFIX = 'cortaai-render-cache:'
 
@@ -172,19 +173,31 @@ export async function renderEditedClip(clipId: string, state: EditorState) {
     return persistentCached.result
   }
 
-  const result = await api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
-    method: 'POST',
-    body: JSON.stringify(state),
-  })
+  const inFlight = editorRenderInFlight.get(key)
+  if (inFlight) return inFlight
 
-  const cached = {
-    result,
-    expiresAt: Date.now() + EDITOR_RENDER_CACHE_TTL_MS,
+  const request = (async () => {
+    const result = await api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
+      method: 'POST',
+      body: JSON.stringify(state),
+    })
+
+    const cached = {
+      result,
+      expiresAt: Date.now() + EDITOR_RENDER_CACHE_TTL_MS,
+    }
+    editorRenderCache.set(key, cached)
+    writePersistentRenderCache(key, cached)
+
+    return result
+  })()
+
+  editorRenderInFlight.set(key, request)
+  try {
+    return await request
+  } finally {
+    editorRenderInFlight.delete(key)
   }
-  editorRenderCache.set(key, cached)
-  writePersistentRenderCache(key, cached)
-
-  return result
 }
 
 export async function getSchedules() {
