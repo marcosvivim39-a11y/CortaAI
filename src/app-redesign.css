@@ -229,19 +229,58 @@ body {
   padding: 20px;
 }
 
+.timeline-top {
+  align-items: center;
+  gap: 16px;
+}
+
+.timeline-top strong {
+  color: var(--corta-ink);
+  font-size: 14px;
+}
+
+.timeline-top span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--corta-accent-soft);
+  color: var(--corta-accent-strong);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .timeline-track {
   height: 66px;
   border: 1px solid rgba(91, 76, 240, 0.13);
   background:
     repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(91,76,240,.07) 10%),
-    #ebe8f8;
+    linear-gradient(180deg, #f2f0fb, #e7e4f4);
+  box-shadow: inset 0 1px 2px rgba(31, 24, 75, 0.06);
 }
 
 .timeline-selection {
-  background: rgba(91, 76, 240, 0.18);
-  border-left-color: var(--corta-accent);
-  border-right-color: var(--corta-accent);
+  background: linear-gradient(180deg, rgba(91, 76, 240, 0.22), rgba(91, 76, 240, 0.13));
+  border-left: 4px solid var(--corta-accent);
+  border-right: 4px solid var(--corta-accent);
+  box-shadow: inset 0 0 0 1px rgba(91, 76, 240, 0.20), 0 0 0 1px rgba(255,255,255,.38);
 }
+
+.timeline-selection::before,
+.timeline-selection::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 24px;
+  border-left: 1px solid rgba(255,255,255,.96);
+  border-right: 1px solid rgba(255,255,255,.96);
+  transform: translateY(-50%);
+  opacity: .92;
+  pointer-events: none;
+}
+
+.timeline-selection::before { left: -3px; }
+.timeline-selection::after { right: -3px; }
 
 .icon-btn {
   border-color: rgba(91, 76, 240, 0.14);
@@ -258,6 +297,22 @@ textarea:focus,
 select:focus {
   border-color: var(--corta-accent) !important;
   box-shadow: 0 0 0 3px rgba(91, 76, 240, 0.12);
+}
+
+html[data-theme='dark'] .timeline-top strong {
+  color: var(--ink);
+}
+
+html[data-theme='dark'] .timeline-top span {
+  background: rgba(124, 58, 237, .18);
+  color: #c9bcff;
+}
+
+html[data-theme='dark'] .timeline-track {
+  border-color: rgba(169, 133, 255, .22);
+  background:
+    repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(169,133,255,.10) 10%),
+    linear-gradient(180deg, #252832, #1c1f27);
 }
 
 @media (max-width: 900px) {
@@ -300,5 +355,14 @@ select:focus {
 
   .editor-actions .btn-primary {
     flex: 1;
+  }
+
+  .timeline-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .timeline-track {
+    height: 58px;
   }
 }
