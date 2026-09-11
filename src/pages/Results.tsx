@@ -97,12 +97,10 @@ function dedupeClips(rows: ClipRow[]) {
     }
   }
 
-  // A tela final apresenta no máximo três resultados independentes, todos com o
-  // mesmo peso visual. Depois da seleção por força, a ordem cronológica só facilita
-  // localizar cada momento no vídeo original; ela não representa uma sequência.
-  return kept
-    .slice(0, 3)
-    .sort((a, b) => Number(a.start_seconds || 0) - Number(b.start_seconds || 0))
+  // Mantém os três resultados independentes na ordem de força, sem reorganizar pelo
+  // tempo do vídeo original. Isso evita sugerir visualmente que os cards formam uma
+  // sequência narrativa entre si; cada card continua sendo um corte completo sozinho.
+  return kept.slice(0, 3)
 }
 
 export default function Results() {
