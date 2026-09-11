@@ -120,10 +120,19 @@ export default function Results() {
     ;(async () => {
       try {
         const rows = dedupeClips(await getClips(id))
-        const withUrls = await Promise.all(rows.map(async clip => ({
-          ...clip,
-          signedUrl: clip.storage_path ? await getSignedClipUrl(clip.storage_path) : undefined,
-        })))
+        const withUrls = await Promise.all(rows.map(async clip => {
+          let signedUrl: string | undefined
+
+          if (clip.storage_path) {
+            try {
+              signedUrl = await getSignedClipUrl(clip.storage_path)
+            } catch {
+              // Uma URL de preview expirada/indisponível não deve esconder os outros cortes.
+            }
+          }
+
+          return { ...clip, signedUrl }
+        }))
 
         let metadata: ClipExtraMetadata[] = []
         try { metadata = await getProjectClipMetadata(id) } catch { /* API local pode estar reiniciando */ }
