@@ -1,7 +1,9 @@
 import { supabase } from '../lib/supabase'
 import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/project'
 
-const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+// Use the Vite proxy by default so the app works the same from localhost or the PC's LAN IP.
+// A custom VITE_CORTAAI_API_URL can still override this for staging/production.
+const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || '/cortaai-api').replace(/\/+$/, '')
 
 const clipPreviewCache = new Map<string, { url: string; expiresAt: number }>()
 
