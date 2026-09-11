@@ -44,10 +44,31 @@ def _extract_json(text: str):
         raise
 
 
+def _narrative_excerpts(text: str) -> dict[str, str]:
+    clean = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not clean:
+        return {"opening": "", "middle": "", "ending": ""}
+
+    words = clean.split()
+    if len(words) <= 18:
+        return {"opening": clean, "middle": clean, "ending": clean}
+
+    edge = min(28, max(8, len(words) // 4))
+    middle_size = min(34, max(10, len(words) // 3))
+    middle_start = max(0, (len(words) - middle_size) // 2)
+
+    return {
+        "opening": " ".join(words[:edge]),
+        "middle": " ".join(words[middle_start:middle_start + middle_size]),
+        "ending": " ".join(words[-edge:]),
+    }
+
+
 def _compact_candidate(candidate: dict, index: int) -> dict:
     text = re.sub(r"\s+", " ", str(candidate.get("text") or "")).strip()
     if len(text) > 900:
         text = text[:900] + "..."
+    excerpts = _narrative_excerpts(text)
     return {
         "id": index,
         "start": round(float(candidate.get("start") or 0), 2),
@@ -56,6 +77,9 @@ def _compact_candidate(candidate: dict, index: int) -> dict:
         "heuristic_score": round(float(candidate.get("score") or 0), 2),
         "arc_bonus": round(float(candidate.get("arc_bonus") or 0), 2),
         "voice_energy_bonus": round(float(candidate.get("voice_energy_bonus") or 0), 2),
+        "opening": excerpts["opening"],
+        "middle": excerpts["middle"],
+        "ending": excerpts["ending"],
         "text": text,
     }
 
@@ -117,6 +141,8 @@ def rerank_candidates_with_ai(
         "Escolha trechos curtos que funcionem sozinhos como Shorts/Reels/TikTok. "
         "Cada corte forte deve parecer uma mini-historia completa: gancho no inicio, "
         "desenvolvimento compreensivel no meio e payoff ou conclusao no final. "
+        "Use os campos opening, middle e ending para julgar explicitamente se o arco "
+        "se sustenta do primeiro ao ultimo segundo. "
         "Avalie significado e contexto, nao apenas palavras-chave. "
         "Nao selecione dois candidatos que contem essencialmente o mesmo momento, "
         "mesmo quando usam palavras ou titulos diferentes. "
@@ -130,6 +156,7 @@ def rerank_candidates_with_ai(
         "mode": str(mode or "best"),
         "mode_goal": mode_hint,
         "selection_rules": [
+            "avalie separadamente opening, middle e ending antes da nota final",
             "avalie o corte inteiro, nao somente a frase mais chamativa",
             "o inicio precisa contextualizar rapidamente e gerar curiosidade",
             "o meio precisa desenvolver a ideia sem depender do video anterior",
@@ -147,6 +174,7 @@ def rerank_candidates_with_ai(
             "boa chance de reter atencao ate o final",
             "evitar candidatos repetitivos, equivalentes ou quase iguais",
             "penalizar trechos que comecam no meio de uma ideia",
+            "penalizar trechos cujo middle apenas repete o opening sem desenvolver",
             "penalizar trechos que terminam antes da resposta ou conclusao",
         ],
         "score_guide": {
