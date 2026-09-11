@@ -64,7 +64,49 @@ export async function saveEditorState(clipId: string, state: EditorState) {
 }
 
 function editorRenderKey(clipId: string, state: EditorState) {
-  const { last_export_storage_path: _lastExport, ...renderState } = state
+  const renderState = { ...state }
+  delete renderState.last_export_storage_path
+
+  // Hidden controls do not change the rendered MP4. Normalizing them keeps the
+  // cache reusable when the user edits settings from a disabled feature.
+  if (!renderState.captions) {
+    renderState.captionText = ''
+    renderState.captionStyle = 'classic'
+    renderState.captionPosition = 'bottom'
+    renderState.captionSize = 22
+    renderState.captionY = 82
+    renderState.captionWidth = 84
+  }
+
+  if (!renderState.templateStudioEnabled) {
+    renderState.templateSurface = 'glass'
+    renderState.templateHeaderX = 50
+    renderState.templateHeaderY = 13
+    renderState.templateHeaderScale = 1
+    renderState.templateAvatar = true
+    renderState.templateAvatarDataUrl = ''
+    renderState.templateAvatarSize = 1
+    renderState.templateProfileName = true
+    renderState.templateProfileNameText = 'Seu nome'
+    renderState.templateProfileNameSize = 1
+    renderState.templateUsername = true
+    renderState.templateUsernameText = '@seuusuario'
+    renderState.templateUsernameSize = 1
+    renderState.templateHeadline = true
+    renderState.templateHeadlineText = 'Digite aqui sua headline'
+    renderState.templateHeadlineSize = 1
+    renderState.templateCta = true
+    renderState.templateCtaText = 'Clique em seguir'
+    renderState.templateCtaSize = 1
+    renderState.templateCtaX = 50
+    renderState.templateCtaY = 91
+    renderState.templateWatermark = false
+    renderState.templateWatermarkText = 'CortaAI'
+    renderState.templateWatermarkSize = 1
+    renderState.templateWatermarkX = 84
+    renderState.templateWatermarkY = 6
+  }
+
   return `${clipId}:${JSON.stringify(renderState)}`
 }
 
