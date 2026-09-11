@@ -232,12 +232,9 @@ export default function Editor() {
         let previewIsOriginal = false
         setPreviewPreparing(true)
         try {
-          // CORTAAI_EDITOR_READY_CLIP_PREVIEW
-          // O Editor reproduz o MP4 do corte pronto, nao o video original longo.
           signedUrl = await getClipPreviewUrl(found.id)
           previewIsOriginal = false
         } catch {
-          // Se o preview local falhar, continua usando o corte pronto do Storage.
           signedUrl = fallbackSignedUrl
           previewIsOriginal = false
         } finally {
@@ -251,7 +248,7 @@ export default function Editor() {
             const subtitleResponse = await fetch(subtitleUrl)
             if (subtitleResponse.ok) cues = parseSrt(await subtitleResponse.text())
           } catch {
-            // Legenda fixa ainda funciona mesmo se o SRT nao carregar.
+            // fallback silencioso
           }
         }
 
@@ -301,7 +298,6 @@ export default function Editor() {
   useEffect(() => {
     if (tab !== 'templates') return
     refreshTemplates()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab])
 
   function change(patch: Partial<EditorState>) {
@@ -638,7 +634,6 @@ export default function Editor() {
     }
   }
 
-  // CORTAAI_RENDER_PROGRESS
   useEffect(() => {
     if (!rendering) {
       setRenderProgress(0)
@@ -658,6 +653,7 @@ export default function Editor() {
 
     return () => window.clearInterval(timer)
   }, [rendering])
+
   async function exportEdited() {
     if (!clipId) return
     setRendering(true)
@@ -672,23 +668,14 @@ export default function Editor() {
         last_export_storage_path: result.storage_path,
       }))
 
-      const response = await fetch(url)
-
-      if (!response.ok) {
-        throw new Error('Não foi possível baixar o vídeo renderizado.')
-      }
-
-      const blob = await response.blob()
-      const objectUrl = URL.createObjectURL(blob)
-
       const a = document.createElement('a')
-      a.href = objectUrl
+      a.href = url
       a.download = result.filename || `cortaai_${clipId}.mp4`
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
       document.body.appendChild(a)
       a.click()
       a.remove()
-
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 3000)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível baixar o corte.')
     } finally {
