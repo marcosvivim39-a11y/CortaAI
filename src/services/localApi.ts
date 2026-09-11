@@ -6,6 +6,10 @@ import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/proj
 const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || '/cortaai-api').replace(/\/+$/, '')
 
 const clipPreviewCache = new Map<string, { url: string; expiresAt: number }>()
+const editorRenderCache = new Map<string, {
+  result: { ok: boolean; storage_path: string; filename: string }
+  expiresAt: number
+}>()
 
 async function authToken() {
   const { data } = await supabase.auth.getSession()
@@ -57,11 +61,27 @@ export async function saveEditorState(clipId: string, state: EditorState) {
   })
 }
 
+function editorRenderKey(clipId: string, state: EditorState) {
+  const { last_export_storage_path: _lastExport, ...renderState } = state
+  return `${clipId}:${JSON.stringify(renderState)}`
+}
+
 export async function renderEditedClip(clipId: string, state: EditorState) {
-  return api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
+  const key = editorRenderKey(clipId, state)
+  const cached = editorRenderCache.get(key)
+  if (cached && cached.expiresAt > Date.now()) return cached.result
+
+  const result = await api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
     method: 'POST',
     body: JSON.stringify(state),
   })
+
+  editorRenderCache.set(key, {
+    result,
+    expiresAt: Date.now() + 30 * 60 * 1000,
+  })
+
+  return result
 }
 
 export async function getSchedules() {
