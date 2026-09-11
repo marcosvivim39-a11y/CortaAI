@@ -15,6 +15,7 @@ load_dotenv(ROOT / ".env")
 
 DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 MIN_SEMANTIC_SCORE = 60.0
+MIN_FALLBACK_SCORE = 60.0
 
 
 def _env(name: str, default: str = "") -> str:
@@ -53,8 +54,21 @@ def _narrative_excerpts(text: str) -> dict[str, str]:
         return {"opening": "", "middle": "", "ending": ""}
 
     words = clean.split()
+    if len(words) <= 3:
+        return {"opening": clean, "middle": "", "ending": clean}
+
     if len(words) <= 18:
-        return {"opening": clean, "middle": clean, "ending": clean}
+        # Em candidatos curtos, repetir o texto inteiro nos tres campos fazia a IA
+        # enxergar um arco artificialmente completo. Dividir o trecho deixa explicito
+        # o que realmente existe como abertura, desenvolvimento e fechamento.
+        first_end = max(1, len(words) // 3)
+        second_end = max(first_end + 1, (len(words) * 2) // 3)
+        second_end = min(second_end, len(words) - 1)
+        return {
+            "opening": " ".join(words[:first_end]),
+            "middle": " ".join(words[first_end:second_end]),
+            "ending": " ".join(words[second_end:]),
+        }
 
     edge = min(28, max(8, len(words) // 4))
     middle_size = min(34, max(10, len(words) // 3))
@@ -268,6 +282,7 @@ def rerank_candidates_with_ai(
         # A IA pode devolver poucos itens ou perder candidatos ao remover repetidos.
         # Como o pool ja chega em ordem de forca heuristica, completamos somente com
         # candidatos ainda nao avaliados, semanticamente distintos e com arco local.
+        # Um corte abaixo do piso minimo nao entra apenas para preencher quantidade.
         fallback_added = 0
         if len(clean) < int(count):
             for idx, candidate in enumerate(pool):
@@ -282,6 +297,9 @@ def rerank_candidates_with_ai(
                 if float(candidate.get("arc_bonus") or 0) <= 0:
                     continue
                 score = max(0.0, min(100.0, float(candidate.get("score") or 0)))
+                if score < MIN_FALLBACK_SCORE:
+                    weak_skips += 1
+                    continue
                 clean.append({
                     "id": idx,
                     "score": round(score, 1),
