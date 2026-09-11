@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
 DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+MIN_SEMANTIC_SCORE = 60.0
 
 
 def _env(name: str, default: str = "") -> str:
@@ -225,6 +226,7 @@ def rerank_candidates_with_ai(
         seen = set()
         selected_candidates = []
         duplicate_skips = 0
+        weak_skips = 0
         for row in ranking:
             if len(clean) >= int(count):
                 break
@@ -242,6 +244,9 @@ def rerank_candidates_with_ai(
                 duplicate_skips += 1
                 continue
             score = max(0.0, min(100.0, float(row.get("score") or 0)))
+            if score < MIN_SEMANTIC_SCORE:
+                weak_skips += 1
+                continue
             reason = re.sub(r"\s+", " ", str(row.get("reason") or "")).strip()[:160]
             clean.append({"id": idx, "score": round(score, 1), "reason": reason})
             selected_candidates.append(candidate)
@@ -274,8 +279,8 @@ def rerank_candidates_with_ai(
 
         print(
             f"[semantic-ai] Gemini OK: modelo={model}, avaliados={len(pool)}, "
-            f"ranking={len(clean)}, repetidos_descartados={duplicate_skips}, "
-            f"complementos_locais={fallback_added}",
+            f"ranking={len(clean)}, fracos_descartados={weak_skips}, "
+            f"repetidos_descartados={duplicate_skips}, complementos_locais={fallback_added}",
             flush=True,
         )
         return clean
