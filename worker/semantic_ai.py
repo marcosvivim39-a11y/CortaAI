@@ -222,6 +222,8 @@ def rerank_candidates_with_ai(
         selected_candidates = []
         duplicate_skips = 0
         for row in ranking:
+            if len(clean) >= int(count):
+                break
             if not isinstance(row, dict):
                 continue
             try:
@@ -240,12 +242,36 @@ def rerank_candidates_with_ai(
             clean.append({"id": idx, "score": round(score, 1), "reason": reason})
             selected_candidates.append(candidate)
 
+        # A IA pode devolver poucos itens ou perder candidatos ao remover repetidos.
+        # Como o pool já chega em ordem de força heurística, completamos somente com
+        # candidatos ainda não avaliados e semanticamente distintos dos já escolhidos.
+        fallback_added = 0
+        if len(clean) < int(count):
+            for idx, candidate in enumerate(pool):
+                if len(clean) >= int(count):
+                    break
+                if idx in seen:
+                    continue
+                seen.add(idx)
+                if any(_looks_semantically_repeated(candidate, previous) for previous in selected_candidates):
+                    duplicate_skips += 1
+                    continue
+                score = max(0.0, min(100.0, float(candidate.get("score") or 0)))
+                clean.append({
+                    "id": idx,
+                    "score": round(score, 1),
+                    "reason": "Complemento local: candidato forte e diferente dos cortes ja selecionados.",
+                })
+                selected_candidates.append(candidate)
+                fallback_added += 1
+
         if not clean:
             raise ValueError("Ranking vazio depois da validacao.")
 
         print(
             f"[semantic-ai] Gemini OK: modelo={model}, avaliados={len(pool)}, "
-            f"ranking={len(clean)}, repetidos_descartados={duplicate_skips}",
+            f"ranking={len(clean)}, repetidos_descartados={duplicate_skips}, "
+            f"complementos_locais={fallback_added}",
             flush=True,
         )
         return clean
