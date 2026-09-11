@@ -21,8 +21,6 @@ def _env(name: str, default: str = "") -> str:
 def semantic_ai_status() -> dict:
     key = _env("GEMINI_API_KEY")
     provider = _env("CORTAAI_AI_PROVIDER", "gemini" if key else "heuristic").lower()
-    # Modelo padrao alinhado ao modelo ja validado no ambiente do projeto.
-    # Continua podendo ser sobrescrito por GEMINI_MODEL no .env.
     model = _env("GEMINI_MODEL", "gemini-3.5-flash")
     return {
         "provider": provider,
@@ -54,15 +52,34 @@ def _compact_candidate(candidate: dict, index: int) -> dict:
         "id": index,
         "start": round(float(candidate.get("start") or 0), 2),
         "end": round(float(candidate.get("end") or 0), 2),
-        "duration": round(
-            max(0.0, float(candidate.get("end") or 0) - float(candidate.get("start") or 0)),
-            2,
-        ),
+        "duration": round(max(0.0, float(candidate.get("end") or 0) - float(candidate.get("start") or 0)), 2),
         "heuristic_score": round(float(candidate.get("score") or 0), 2),
         "arc_bonus": round(float(candidate.get("arc_bonus") or 0), 2),
         "voice_energy_bonus": round(float(candidate.get("voice_energy_bonus") or 0), 2),
         "text": text,
     }
+
+
+def _content_tokens(value: str) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", str(value or "").lower())
+    stop = {
+        "a", "o", "e", "de", "da", "do", "das", "dos", "em", "um", "uma",
+        "que", "para", "por", "com", "no", "na", "nos", "nas", "eu", "voce",
+        "ele", "ela", "isso", "esse", "essa", "ai", "entao", "mas", "como",
+    }
+    return {word for word in words if len(word) > 2 and word not in stop}
+
+
+def _looks_semantically_repeated(a: dict, b: dict) -> bool:
+    left = _content_tokens(a.get("text") or "")
+    right = _content_tokens(b.get("text") or "")
+    if not left or not right:
+        return False
+    intersection = len(left & right)
+    containment = intersection / max(1, min(len(left), len(right)))
+    union = len(left | right)
+    jaccard = intersection / max(1, union)
+    return containment >= 0.72 or jaccard >= 0.58
 
 
 def rerank_candidates_with_ai(
@@ -74,8 +91,7 @@ def rerank_candidates_with_ai(
     status = semantic_ai_status()
     if not status["enabled"]:
         print(
-            f"[semantic-ai] IA externa desativada; usando ranking local. "
-            f"provider={status['provider']}",
+            f"[semantic-ai] IA externa desativada; usando ranking local. provider={status['provider']}",
             flush=True,
         )
         return None
@@ -140,13 +156,11 @@ def rerank_candidates_with_ai(
             "0-59": "dependente de contexto, repetitivo, incompleto ou sem payoff",
         },
         "output_schema": {
-            "ranking": [
-                {
-                    "id": "inteiro correspondente ao candidato",
-                    "score": "0 a 100",
-                    "reason": "motivo curto em portugues, maximo 120 caracteres",
-                }
-            ]
+            "ranking": [{
+                "id": "inteiro correspondente ao candidato",
+                "score": "0 a 100",
+                "reason": "motivo curto em portugues, maximo 120 caracteres",
+            }]
         },
         "candidates": compact,
     }
@@ -155,10 +169,7 @@ def rerank_candidates_with_ai(
         "model": model,
         "messages": [
             {"role": "system", "content": system},
-            {
-                "role": "user",
-                "content": json.dumps(user, ensure_ascii=False, separators=(",", ":")),
-            },
+            {"role": "user", "content": json.dumps(user, ensure_ascii=False, separators=(",", ":"))},
         ],
         "temperature": 0.2,
     }
@@ -166,10 +177,7 @@ def rerank_candidates_with_ai(
     try:
         response = requests.post(
             url,
-            headers={
-                "Authorization": f"Bearer {key}",
-                "Content-Type": "application/json",
-            },
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
             json=body,
             timeout=timeout,
         )
@@ -183,6 +191,8 @@ def rerank_candidates_with_ai(
 
         clean = []
         seen = set()
+        selected_candidates = []
+        duplicate_skips = 0
         for row in ranking:
             if not isinstance(row, dict):
                 continue
@@ -193,24 +203,28 @@ def rerank_candidates_with_ai(
             if idx < 0 or idx >= len(pool) or idx in seen:
                 continue
             seen.add(idx)
+            candidate = pool[idx]
+            if any(_looks_semantically_repeated(candidate, previous) for previous in selected_candidates):
+                duplicate_skips += 1
+                continue
             score = max(0.0, min(100.0, float(row.get("score") or 0)))
             reason = re.sub(r"\s+", " ", str(row.get("reason") or "")).strip()[:160]
             clean.append({"id": idx, "score": round(score, 1), "reason": reason})
+            selected_candidates.append(candidate)
 
         if not clean:
             raise ValueError("Ranking vazio depois da validacao.")
 
         print(
-            f"[semantic-ai] Gemini OK: modelo={model}, "
-            f"avaliados={len(pool)}, ranking={len(clean)}",
+            f"[semantic-ai] Gemini OK: modelo={model}, avaliados={len(pool)}, "
+            f"ranking={len(clean)}, repetidos_descartados={duplicate_skips}",
             flush=True,
         )
         return clean
 
     except Exception as exc:
         print(
-            f"[semantic-ai] Falha na IA ({type(exc).__name__}: {exc}). "
-            "Continuando com ranking local.",
+            f"[semantic-ai] Falha na IA ({type(exc).__name__}: {exc}). Continuando com ranking local.",
             flush=True,
         )
         return None
