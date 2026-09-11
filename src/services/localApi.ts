@@ -10,6 +10,8 @@ const editorRenderCache = new Map<string, {
   result: { ok: boolean; storage_path: string; filename: string }
   expiresAt: number
 }>()
+const EDITOR_RENDER_CACHE_TTL_MS = 30 * 60 * 1000
+const EDITOR_RENDER_CACHE_PREFIX = 'cortaai-render-cache:'
 
 async function authToken() {
   const { data } = await supabase.auth.getSession()
@@ -66,20 +68,79 @@ function editorRenderKey(clipId: string, state: EditorState) {
   return `${clipId}:${JSON.stringify(renderState)}`
 }
 
+function persistentRenderCacheKey(key: string) {
+  return `${EDITOR_RENDER_CACHE_PREFIX}${key}`
+}
+
+function readPersistentRenderCache(key: string) {
+  try {
+    const raw = sessionStorage.getItem(persistentRenderCacheKey(key))
+    if (!raw) return null
+
+    const cached = JSON.parse(raw) as {
+      result?: { ok?: boolean; storage_path?: string; filename?: string }
+      expiresAt?: number
+    }
+
+    if (
+      !cached.expiresAt ||
+      cached.expiresAt <= Date.now() ||
+      !cached.result?.storage_path ||
+      !cached.result?.filename
+    ) {
+      sessionStorage.removeItem(persistentRenderCacheKey(key))
+      return null
+    }
+
+    return {
+      result: {
+        ok: Boolean(cached.result.ok),
+        storage_path: cached.result.storage_path,
+        filename: cached.result.filename,
+      },
+      expiresAt: cached.expiresAt,
+    }
+  } catch {
+    return null
+  }
+}
+
+function writePersistentRenderCache(
+  key: string,
+  cached: {
+    result: { ok: boolean; storage_path: string; filename: string }
+    expiresAt: number
+  },
+) {
+  try {
+    sessionStorage.setItem(persistentRenderCacheKey(key), JSON.stringify(cached))
+  } catch {
+    // Se o storage estiver indisponível, o cache em memória continua funcionando.
+  }
+}
+
 export async function renderEditedClip(clipId: string, state: EditorState) {
   const key = editorRenderKey(clipId, state)
-  const cached = editorRenderCache.get(key)
-  if (cached && cached.expiresAt > Date.now()) return cached.result
+  const memoryCached = editorRenderCache.get(key)
+  if (memoryCached && memoryCached.expiresAt > Date.now()) return memoryCached.result
+
+  const persistentCached = readPersistentRenderCache(key)
+  if (persistentCached) {
+    editorRenderCache.set(key, persistentCached)
+    return persistentCached.result
+  }
 
   const result = await api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
     method: 'POST',
     body: JSON.stringify(state),
   })
 
-  editorRenderCache.set(key, {
+  const cached = {
     result,
-    expiresAt: Date.now() + 30 * 60 * 1000,
-  })
+    expiresAt: Date.now() + EDITOR_RENDER_CACHE_TTL_MS,
+  }
+  editorRenderCache.set(key, cached)
+  writePersistentRenderCache(key, cached)
 
   return result
 }
