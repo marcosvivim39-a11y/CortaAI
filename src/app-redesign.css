@@ -1,31 +1,49 @@
 /* CortaAI visual refresh — overrides pequenos, sem alterar a lógica das telas. */
 
 :root {
+  --corta-accent: #5b4cf0;
+  --corta-accent-strong: #4637d9;
+  --corta-accent-soft: #eeecff;
+  --corta-ink: #17142f;
+  --corta-muted: #6f6b86;
+  --corta-surface: #ffffff;
+  --corta-bg: #f6f5fb;
   --corta-card-radius: 22px;
-  --corta-soft-shadow: 0 18px 50px rgba(15, 23, 42, 0.07);
-  --corta-hover-shadow: 0 22px 60px rgba(15, 23, 42, 0.1);
+  --corta-soft-shadow: 0 18px 50px rgba(68, 55, 150, 0.09);
+  --corta-hover-shadow: 0 22px 60px rgba(68, 55, 150, 0.15);
 }
 
 body {
-  background: #f7f7f5;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(91, 76, 240, 0.10), transparent 28%),
+    radial-gradient(circle at 92% 8%, rgba(107, 193, 255, 0.12), transparent 30%),
+    var(--corta-bg);
+  color: var(--corta-ink);
 }
 
 .btn-primary {
-  background: #111114;
+  background: linear-gradient(135deg, #6557f5, var(--corta-accent));
   color: #fff;
-  box-shadow: 0 10px 28px rgba(17, 17, 20, 0.14);
+  border-color: transparent;
+  box-shadow: 0 12px 30px rgba(91, 76, 240, 0.25);
   transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
   transform: translateY(-1px);
-  background: #000;
-  box-shadow: 0 14px 34px rgba(17, 17, 20, 0.18);
+  background: linear-gradient(135deg, #5949e8, var(--corta-accent-strong));
+  box-shadow: 0 16px 38px rgba(91, 76, 240, 0.32);
 }
 
 .btn-soft {
-  background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.94);
+  color: #514b72;
+  border-color: rgba(91, 76, 240, 0.16);
+}
+
+.btn-soft:hover {
+  background: var(--corta-accent-soft);
+  border-color: rgba(91, 76, 240, 0.28);
 }
 
 .page {
@@ -34,7 +52,7 @@ body {
 }
 
 .page h1 {
-  color: #111114;
+  color: var(--corta-ink);
   letter-spacing: -0.045em;
 }
 
@@ -43,15 +61,20 @@ body {
   margin-bottom: 28px;
 }
 
+.muted {
+  color: var(--corta-muted);
+}
+
 .panel,
 .account-summary > div,
 .project-card {
-  border-color: rgba(15, 23, 42, 0.09);
+  border-color: rgba(91, 76, 240, 0.10);
   box-shadow: var(--corta-soft-shadow);
 }
 
 .panel {
   border-radius: var(--corta-card-radius);
+  background: rgba(255, 255, 255, 0.96);
 }
 
 .account-summary {
@@ -65,6 +88,7 @@ body {
 }
 
 .account-summary span {
+  color: #756ed0;
   letter-spacing: 0.08em;
   font-weight: 700;
 }
@@ -75,21 +99,22 @@ body {
 
 .project-card {
   border-radius: var(--corta-card-radius);
-  background: #fff;
+  background: var(--corta-surface);
   transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
 
 .project-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(15, 23, 42, 0.16);
+  border-color: rgba(91, 76, 240, 0.30);
   box-shadow: var(--corta-hover-shadow);
 }
 
 .thumb-placeholder {
   height: 210px;
   background:
-    radial-gradient(circle at 50% 38%, rgba(255,255,255,.10), transparent 36%),
-    linear-gradient(145deg, #1b1b1f, #08080a);
+    radial-gradient(circle at 30% 25%, rgba(255,255,255,.22), transparent 30%),
+    radial-gradient(circle at 75% 70%, rgba(107,193,255,.20), transparent 34%),
+    linear-gradient(145deg, #6657ef, #241b62 68%, #17142f);
   letter-spacing: -0.03em;
 }
 
@@ -99,14 +124,14 @@ body {
 
 .project-info h3 {
   margin: 13px 0 8px;
-  color: #111114;
+  color: var(--corta-ink);
   font-size: 19px;
   letter-spacing: -0.02em;
 }
 
 .status-pill {
-  background: #f2f3f5;
-  color: #424750;
+  background: var(--corta-accent-soft);
+  color: #5144cf;
   font-weight: 800;
 }
 
@@ -115,16 +140,23 @@ body {
   border-radius: 13px;
 }
 
+.source-tabs button.active,
+.source-tabs button[aria-selected='true'] {
+  background: var(--corta-accent-soft);
+  color: var(--corta-accent-strong);
+  border-color: rgba(91, 76, 240, 0.22);
+}
+
 .dropzone {
   min-height: 270px;
-  border-color: #cfd2d7;
-  background: linear-gradient(180deg, #fff, #fbfbfa);
+  border-color: #cfcaf7;
+  background: linear-gradient(180deg, #fff, #f8f7ff);
   transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
 }
 
 .dropzone:hover {
-  border-color: #111114;
-  background: #fff;
+  border-color: var(--corta-accent);
+  background: #fbfaff;
   transform: translateY(-1px);
 }
 
@@ -132,23 +164,24 @@ body {
 .upload-preview-card,
 .uploaded-review {
   background: #fff;
-  border-color: rgba(15, 23, 42, 0.09);
+  border-color: rgba(91, 76, 240, 0.12);
   border-radius: 18px;
 }
 
 .big-progress {
   height: 10px;
-  background: #e8e9eb;
+  background: #e7e4f7;
 }
 
 .big-progress div {
-  background: #111114;
+  background: linear-gradient(90deg, var(--corta-accent), #7e72ff, #6bc1ff);
 }
 
 .queue-note,
 .editor-note {
-  background: #f0f1f3;
-  color: #44484f;
+  background: #efedff;
+  color: #514b72;
+  border-color: rgba(91, 76, 240, 0.12);
 }
 
 .editor-header {
@@ -156,15 +189,15 @@ body {
 }
 
 .editor-shell {
-  border-color: rgba(15, 23, 42, 0.09);
+  border-color: rgba(91, 76, 240, 0.12);
   border-radius: 26px;
-  background: #f1f1ef;
+  background: #eeecf8;
   box-shadow: var(--corta-soft-shadow);
 }
 
 .editor-tools,
 .editor-properties {
-  background: rgba(255, 255, 255, 0.97);
+  background: rgba(255, 255, 255, 0.98);
 }
 
 .editor-tools button {
@@ -172,23 +205,24 @@ body {
 }
 
 .editor-tools button:hover {
-  background: #f3f3f2;
+  background: #f2f0ff;
 }
 
 .editor-tools button.active {
-  background: #111114;
+  background: linear-gradient(135deg, #6557f5, var(--corta-accent));
   color: #fff;
+  box-shadow: 0 9px 22px rgba(91, 76, 240, 0.20);
 }
 
 .editor-stage {
   background:
-    radial-gradient(circle at 50% 40%, rgba(255,255,255,.85), transparent 46%),
-    #efefed;
+    radial-gradient(circle at 50% 35%, rgba(255,255,255,.95), transparent 42%),
+    linear-gradient(160deg, #ece9ff, #e7f5ff 65%, #f4f2fb);
 }
 
 .editor-phone {
-  border: 1px solid rgba(255,255,255,.12);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(126, 114, 255, .28);
+  box-shadow: 0 28px 70px rgba(38, 29, 93, 0.28);
 }
 
 .editor-timeline {
@@ -197,26 +231,33 @@ body {
 
 .timeline-track {
   height: 66px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(91, 76, 240, 0.13);
   background:
-    repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(17,17,20,.055) 10%),
-    #ececea;
+    repeating-linear-gradient(90deg, transparent 0, transparent 9.8%, rgba(91,76,240,.07) 10%),
+    #ebe8f8;
 }
 
 .timeline-selection {
-  background: rgba(17, 17, 20, 0.14);
-  border-left-color: #111114;
-  border-right-color: #111114;
+  background: rgba(91, 76, 240, 0.18);
+  border-left-color: var(--corta-accent);
+  border-right-color: var(--corta-accent);
 }
 
 .icon-btn {
-  border-color: rgba(15, 23, 42, 0.1);
+  border-color: rgba(91, 76, 240, 0.14);
   transition: background 150ms ease, transform 150ms ease;
 }
 
 .icon-btn:hover:not(:disabled) {
-  background: #f2f2f1;
+  background: #efedff;
   transform: translateY(-1px);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--corta-accent) !important;
+  box-shadow: 0 0 0 3px rgba(91, 76, 240, 0.12);
 }
 
 @media (max-width: 900px) {
