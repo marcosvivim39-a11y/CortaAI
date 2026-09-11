@@ -164,6 +164,49 @@
   justify-content: center;
 }
 
+html[data-theme='dark'] .clip-card-final {
+  border-color: rgba(169, 133, 255, 0.20);
+  background: #15181e;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.24);
+}
+
+html[data-theme='dark'] .clip-card-final:hover,
+html[data-theme='dark'] .clip-card-final:focus-within {
+  border-color: rgba(169, 133, 255, 0.40);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.34);
+}
+
+html[data-theme='dark'] .clip-card-final .cortascore-heading > strong,
+html[data-theme='dark'] .clip-card-final .clip-title {
+  color: #f4f5f7;
+}
+
+html[data-theme='dark'] .clip-card-final .clip-score-line > span,
+html[data-theme='dark'] .clip-card-final .clip-description {
+  color: #aeb4bf;
+}
+
+html[data-theme='dark'] .clip-card-final .cortascore-label {
+  background: rgba(124, 58, 237, 0.18);
+  color: #d8ceff;
+}
+
+html[data-theme='dark'] .clip-card-final .cortascore-breakdown > span {
+  border-color: #2a2f38;
+  background: #1c2028;
+  color: #b6bcc7;
+}
+
+html[data-theme='dark'] .clip-card-final .cortascore-breakdown strong,
+html[data-theme='dark'] .clip-card-final .clip-hashtags span {
+  color: #c9bcff;
+}
+
+html[data-theme='dark'] .clip-card-final .clip-hashtags {
+  border-color: #2a2f38;
+  background: linear-gradient(180deg, #1c2028, #181b22);
+}
+
 @media (max-width: 1180px) {
   .clips-grid-final {
     grid-template-columns: repeat(2, minmax(0, 1fr));
