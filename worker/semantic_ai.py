@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 import requests
@@ -85,11 +86,14 @@ def _compact_candidate(candidate: dict, index: int) -> dict:
 
 
 def _content_tokens(value: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", str(value or "").lower())
+    normalized = unicodedata.normalize("NFKD", str(value or "").lower())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+    words = re.findall(r"[a-z0-9]+", normalized)
     stop = {
         "a", "o", "e", "de", "da", "do", "das", "dos", "em", "um", "uma",
         "que", "para", "por", "com", "no", "na", "nos", "nas", "eu", "voce",
         "ele", "ela", "isso", "esse", "essa", "ai", "entao", "mas", "como",
+        "nao", "sim", "foi", "ser", "ter", "tem", "ta", "esta", "sao",
     }
     return {word for word in words if len(word) > 2 and word not in stop}
 
