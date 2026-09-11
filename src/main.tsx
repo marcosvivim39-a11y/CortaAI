@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { AuthProvider } from './contexts/AuthContext'
 import './styles.css'
+import './results-redesign.css'
 import { applyTheme, getThemePreference } from './services/theme'
 
 applyTheme(getThemePreference())
