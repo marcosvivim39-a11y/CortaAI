@@ -99,6 +99,31 @@ function isNearDuplicate(a: ClipRow, b: ClipRow) {
   return Math.abs(centerA - centerB) <= 12
 }
 
+function clipCenter(clip: ClipRow) {
+  const interval = clipInterval(clip)
+  return interval ? (interval.start + interval.end) / 2 : null
+}
+
+function diversityRank(clip: ClipRow, selected: ClipRow[]) {
+  const baseScore = Number(clip.score || 0)
+  const center = clipCenter(clip)
+  if (!selected.length || center === null) return baseScore
+
+  const distances = selected
+    .filter(item => item.video_id === clip.video_id)
+    .map(clipCenter)
+    .filter((value): value is number => value !== null)
+    .map(value => Math.abs(center - value))
+
+  if (!distances.length) return baseScore
+
+  // Pequeno bônus para momentos mais afastados. O limite de 8 pontos mantém
+  // o CortaScore como sinal principal e só desempata candidatos de força parecida.
+  const nearestDistance = Math.min(...distances)
+  const separationBonus = Math.min(8, (nearestDistance / 45) * 8)
+  return baseScore + separationBonus
+}
+
 function dedupeClips(rows: ClipRow[]) {
   // Seleciona primeiro os candidatos mais fortes. Assim, quando dois cortes contam
   // praticamente o mesmo momento, fica o de maior CortaScore em vez do primeiro no tempo.
@@ -115,10 +140,22 @@ function dedupeClips(rows: ClipRow[]) {
     }
   }
 
-  // Mantém os três resultados independentes na ordem de força, sem reorganizar pelo
-  // tempo do vídeo original. Isso evita sugerir visualmente que os cards formam uma
-  // sequência narrativa entre si; cada card continua sendo um corte completo sozinho.
-  return kept.slice(0, 3)
+  // Entre candidatos já considerados diferentes, evita concentrar os três resultados
+  // no mesmo ponto do vídeo. O bônus temporal é pequeno para não substituir um corte
+  // claramente melhor por outro fraco só porque está mais distante.
+  const selected: ClipRow[] = []
+  const remaining = [...kept]
+
+  while (selected.length < 3 && remaining.length) {
+    remaining.sort((a, b) => {
+      const rankDiff = diversityRank(b, selected) - diversityRank(a, selected)
+      if (rankDiff !== 0) return rankDiff
+      return Number(b.score || 0) - Number(a.score || 0)
+    })
+    selected.push(remaining.shift() as ClipRow)
+  }
+
+  return selected
 }
 
 export default function Results() {
