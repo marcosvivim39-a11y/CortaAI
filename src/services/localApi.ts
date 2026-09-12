@@ -14,7 +14,9 @@ const editorRenderCache = new Map<string, {
   expiresAt: number
 }>()
 const editorRenderInFlight = new Map<string, Promise<{ ok: boolean; storage_path: string; filename: string }>>()
-const EDITOR_RENDER_CACHE_TTL_MS = 30 * 60 * 1000
+// Keep an identical export reusable through normal editing sessions/reloads without
+// asking the local FFmpeg renderer to produce the exact same MP4 again.
+const EDITOR_RENDER_CACHE_TTL_MS = 6 * 60 * 60 * 1000
 const EDITOR_RENDER_CACHE_PREFIX = 'cortaai-render-cache:'
 
 async function authToken() {
