@@ -303,7 +303,9 @@ html[data-theme='dark'] .clip-card-final .clip-hashtags {
 
 @media (max-width: 1180px) {
   .clips-grid-final {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
+    width: min(100%, 720px);
+    margin-inline: auto;
   }
 }
 
