@@ -139,6 +139,15 @@ def _looks_semantically_repeated(a: dict, b: dict) -> bool:
     return containment >= 0.72 or jaccard >= 0.58
 
 
+def _safe_ranking_score(row: object) -> float:
+    if not isinstance(row, dict):
+        return -1.0
+    try:
+        return max(0.0, min(100.0, float(row.get("score") or 0)))
+    except (TypeError, ValueError):
+        return -1.0
+
+
 def rerank_candidates_with_ai(
     candidates: list[dict],
     count: int,
@@ -250,6 +259,10 @@ def rerank_candidates_with_ai(
         if not isinstance(ranking, list):
             raise ValueError("Resposta sem ranking.")
 
+        # Nao confia na ordem devolvida pelo modelo: primeiro considera as maiores notas.
+        # Assim, quando dois itens representam o mesmo momento, o melhor sobrevive ao dedupe.
+        ranking = sorted(ranking, key=_safe_ranking_score, reverse=True)
+
         clean = []
         seen = set()
         selected_candidates = []
@@ -271,7 +284,7 @@ def rerank_candidates_with_ai(
             if any(_looks_semantically_repeated(candidate, previous) for previous in selected_candidates):
                 duplicate_skips += 1
                 continue
-            score = max(0.0, min(100.0, float(row.get("score") or 0)))
+            score = _safe_ranking_score(row)
             if score < MIN_SEMANTIC_SCORE:
                 weak_skips += 1
                 continue
