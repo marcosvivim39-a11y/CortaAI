@@ -160,6 +160,39 @@ function persistentRenderCacheKey(key: string) {
   return `${EDITOR_RENDER_CACHE_PREFIX}${key}`
 }
 
+function prunePersistentRenderCache() {
+  try {
+    const now = Date.now()
+    const staleKeys: string[] = []
+
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index)
+      if (!key?.startsWith(EDITOR_RENDER_CACHE_PREFIX)) continue
+
+      const raw = localStorage.getItem(key)
+      if (!raw) {
+        staleKeys.push(key)
+        continue
+      }
+
+      try {
+        const cached = JSON.parse(raw) as { expiresAt?: number }
+        if (!cached.expiresAt || cached.expiresAt <= now) staleKeys.push(key)
+      } catch {
+        staleKeys.push(key)
+      }
+    }
+
+    staleKeys.forEach(key => localStorage.removeItem(key))
+
+    for (const [key, cached] of editorRenderCache) {
+      if (cached.expiresAt <= now) editorRenderCache.delete(key)
+    }
+  } catch {
+    // Storage pode estar bloqueado pelo navegador; o cache em memória segue válido.
+  }
+}
+
 function readPersistentRenderCache(key: string) {
   try {
     const storageKey = persistentRenderCacheKey(key)
@@ -209,6 +242,7 @@ function writePersistentRenderCache(
   },
 ) {
   try {
+    prunePersistentRenderCache()
     localStorage.setItem(persistentRenderCacheKey(key), JSON.stringify(cached))
   } catch {
     // Se o storage estiver indisponível, o cache em memória continua funcionando.
