@@ -119,7 +119,32 @@ def _content_tokens(value: str) -> set[str]:
     return {word for word in words if len(word) > 2 and word not in stop}
 
 
+def _temporal_overlap_ratio(a: dict, b: dict) -> float:
+    try:
+        a_start = float(a.get("start") or 0)
+        a_end = float(a.get("end") or 0)
+        b_start = float(b.get("start") or 0)
+        b_end = float(b.get("end") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+    a_duration = a_end - a_start
+    b_duration = b_end - b_start
+    if a_duration <= 0 or b_duration <= 0:
+        return 0.0
+
+    intersection = max(0.0, min(a_end, b_end) - max(a_start, b_start))
+    shortest = min(a_duration, b_duration)
+    return intersection / shortest if shortest > 0 else 0.0
+
+
 def _looks_semantically_repeated(a: dict, b: dict) -> bool:
+    # Dois candidatos que reaproveitam quase todo o mesmo intervalo sao o mesmo
+    # momento para o usuario, mesmo se a transcricao ou o titulo variar um pouco.
+    # Barrar aqui evita inclusive renderizar duas versoes quase identicas.
+    if _temporal_overlap_ratio(a, b) >= 0.72:
+        return True
+
     left_text = _normalized_for_similarity(a.get("text") or "")
     right_text = _normalized_for_similarity(b.get("text") or "")
 
