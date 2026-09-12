@@ -41,7 +41,7 @@ export default function Landing() {
             </h1>
             <p>
               O CortaAI encontra os melhores momentos, evita cortes repetidos e prepara clipes verticais
-              com contexto, gancho e conclusão para Shorts, Reels e TikTok.
+              com gancho, desenvolvimento e conclusão para Shorts, Reels e TikTok.
             </p>
 
             <div className="landing-hero-actions">
@@ -53,7 +53,7 @@ export default function Landing() {
 
             <div className="landing-proof">
               <span><i/> 3 cortes independentes</span>
-              <span><i/> Preview e editor</span>
+              <span><i/> Prévia e editor</span>
               <span><i/> Exportação vertical</span>
             </div>
           </div>
@@ -84,7 +84,7 @@ export default function Landing() {
               </div>
 
               <div className="landing-score-row">
-                <div><strong>94</strong><span>Hook forte</span></div>
+                <div><strong>94</strong><span>Gancho forte</span></div>
                 <div><strong>91</strong><span>Contexto</span></div>
                 <div><strong>88</strong><span>Retenção</span></div>
               </div>
@@ -107,7 +107,7 @@ export default function Landing() {
               <div className="landing-icon"><Upload size={23}/></div>
               <span>01</span>
               <h3>Envie o vídeo</h3>
-              <p>Faça upload do arquivo ou use um link do YouTube.</p>
+              <p>Envie um arquivo ou use um link do YouTube.</p>
             </article>
             <article>
               <div className="landing-icon"><WandSparkles size={23}/></div>
@@ -119,7 +119,7 @@ export default function Landing() {
               <div className="landing-icon"><Sparkles size={23}/></div>
               <span>03</span>
               <h3>Edite e exporte</h3>
-              <p>Revise os cortes independentes, ajuste no editor e exporte em formato vertical.</p>
+              <p>Revise os cortes independentes, ajuste no editor e exporte no formato ideal para publicação.</p>
             </article>
           </div>
         </section>
@@ -137,7 +137,7 @@ export default function Landing() {
             <article>
               <Sparkles size={22}/>
               <h3>Seleção inteligente</h3>
-              <p>Momentos com começo, contexto e conclusão, sem repetir a mesma ideia.</p>
+              <p>Momentos com gancho, desenvolvimento e conclusão, sem repetir a mesma ideia.</p>
             </article>
             <article>
               <Captions size={22}/>
