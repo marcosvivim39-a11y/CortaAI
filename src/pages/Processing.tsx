@@ -7,9 +7,9 @@ import type { JobRow, ProjectRow } from '../types/project'
 const steps = [
   { key: 'queued', label: 'Na fila' },
   { key: 'preparing', label: 'Preparando vídeo' },
-  { key: 'transcribing', label: 'Transcrevendo' },
-  { key: 'analyzing', label: 'Analisando conteúdo' },
-  { key: 'rendering', label: 'Gerando cortes' },
+  { key: 'transcribing', label: 'Transcrevendo áudio' },
+  { key: 'analyzing', label: 'Analisando os melhores momentos' },
+  { key: 'rendering', label: 'Preparando cortes' },
   { key: 'completed', label: 'Finalizando' },
 ]
 
@@ -46,7 +46,7 @@ export default function Processing() {
         setError('')
         if (j?.status === 'completed') nav(`/projects/${id}/results`, { replace: true })
       } catch (e) {
-        if (!stopped) setError('Falha ao consultar processamento. Tente novamente em instantes.')
+        if (!stopped) setError('Não foi possível atualizar o processamento. Tente novamente em instantes.')
       }
     }
 
@@ -64,7 +64,7 @@ export default function Processing() {
   return (
     <div className="page narrow">
       <span className="muted">{project?.name || 'Processamento'}</span>
-      <h1>O CortaAI está trabalhando no seu vídeo</h1>
+      <h1>O CortaAI está analisando seu vídeo</h1>
 
       <div className="panel">
         <div className="big-progress">
@@ -87,25 +87,25 @@ export default function Processing() {
         </div>
 
         <p className="processing-current-step">
-          {job?.current_step || 'Aguardando um worker disponível.'}
+          {job?.current_step || 'Aguardando o mecanismo de processamento ficar disponível.'}
         </p>
 
         {job?.status === 'queued' && (
           <div className={`queue-note ${worker?.online ? 'worker-online' : 'worker-offline'}`}>
             {worker?.online
               ? worker.busy
-                ? 'Worker online e ocupado. Seu trabalho está na fila e começa automaticamente assim que ele liberar.'
-                : 'Worker online. Seu trabalho será iniciado automaticamente.'
-              : 'Worker offline. Inicie o CortaAI Engine; o job permanece seguro na fila e será retomado quando o worker voltar.'}
+                ? 'O processamento está ocupado com outro vídeo. Seu projeto permanece na fila e começa automaticamente assim que houver capacidade.'
+                : 'Tudo pronto. A análise começará automaticamente.'
+              : 'O mecanismo de processamento está temporariamente indisponível. Seu projeto continua salvo na fila e será retomado quando o serviço voltar.'}
           </div>
         )}
 
         {job?.status === 'failed' && (
-          <div className="form-error">{job.error_message || 'O processamento falhou.'}</div>
+          <div className="form-error">{job.error_message || 'Não foi possível concluir o processamento.'}</div>
         )}
 
         {error && <div className="form-error">{error}</div>}
-        <Link to="/dashboard" className="btn-soft">Voltar ao dashboard</Link>
+        <Link to="/dashboard" className="btn-soft">Voltar aos projetos</Link>
       </div>
     </div>
   )
