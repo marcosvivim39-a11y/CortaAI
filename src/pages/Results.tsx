@@ -14,14 +14,6 @@ const TITLE_STOPWORDS = new Set([
   'que', 'se', 'sem', 'sua', 'suas', 'um', 'uma', 'uns', 'umas',
 ])
 
-function cortaScoreLabel(score: number) {
-  if (score >= 90) return 'Excelente'
-  if (score >= 80) return 'Muito forte'
-  if (score >= 70) return 'Forte'
-  if (score >= 60) return 'Bom'
-  return 'Pode melhorar'
-}
-
 function normalizedTitle(value?: string | null) {
   return (value || '')
     .normalize('NFD')
@@ -74,20 +66,11 @@ function titleSimilarity(a?: string | null, b?: string | null) {
 
 function isNearDuplicate(a: ClipRow, b: ClipRow) {
   const overlap = temporalOverlap(a, b)
-
-  // Quando a maior parte do menor corte já está contida no outro, mostrar os dois
-  // como resultados independentes passa sensação de repetição mesmo com títulos diferentes.
   if (overlap >= 0.7) return true
-
   if (a.video_id !== b.video_id) return false
+
   const similarity = titleSimilarity(a.title, b.title)
-
-  // Títulos praticamente iguais normalmente representam a mesma ideia selecionada
-  // em dois pontos muito próximos da análise, mesmo quando os intervalos não se sobrepõem.
   if (similarity >= 0.9) return true
-
-  // Combina sinais moderados de texto e tempo para barrar variações do mesmo momento
-  // sem eliminar cortes realmente diferentes que só compartilham algumas palavras.
   if (similarity >= 0.65 && overlap >= 0.45) return true
   if (similarity < 0.75) return false
 
@@ -116,17 +99,12 @@ function diversityRank(clip: ClipRow, selected: ClipRow[]) {
     .map(value => Math.abs(center - value))
 
   if (!distances.length) return baseScore
-
-  // Pequeno bônus para momentos mais afastados. O limite de 8 pontos mantém
-  // o CortaScore como sinal principal e só desempata candidatos de força parecida.
   const nearestDistance = Math.min(...distances)
   const separationBonus = Math.min(8, (nearestDistance / 45) * 8)
   return baseScore + separationBonus
 }
 
 function dedupeClips(rows: ClipRow[]) {
-  // Seleciona primeiro os candidatos mais fortes. Assim, quando dois cortes contam
-  // praticamente o mesmo momento, fica o de maior CortaScore em vez do primeiro no tempo.
   const ranked = [...rows].sort((a, b) => {
     const scoreDiff = Number(b.score || 0) - Number(a.score || 0)
     if (scoreDiff !== 0) return scoreDiff
@@ -135,14 +113,9 @@ function dedupeClips(rows: ClipRow[]) {
 
   const kept: ClipRow[] = []
   for (const clip of ranked) {
-    if (!kept.some(existing => isNearDuplicate(existing, clip))) {
-      kept.push(clip)
-    }
+    if (!kept.some(existing => isNearDuplicate(existing, clip))) kept.push(clip)
   }
 
-  // Entre candidatos já considerados diferentes, evita concentrar os três resultados
-  // no mesmo ponto do vídeo. O bônus temporal é pequeno para não substituir um corte
-  // claramente melhor por outro fraco só porque está mais distante.
   const selected: ClipRow[] = []
   const remaining = [...kept]
 
@@ -180,7 +153,7 @@ export default function Results() {
             try {
               signedUrl = await getSignedClipUrl(clip.storage_path)
             } catch {
-              // Uma URL de preview expirada/indisponível não deve esconder os outros cortes.
+              // Uma URL de preview indisponível não deve esconder os outros cortes.
             }
           }
 
@@ -219,9 +192,9 @@ export default function Results() {
     <div className="page results-page">
       <div className="results-hero">
         <div>
-          <span className="results-eyebrow">Projeto concluído</span>
+          <span className="results-eyebrow">Análise concluída</span>
           <h1>{clips.length} {clips.length === 1 ? 'corte encontrado' : 'cortes encontrados'}</h1>
-          <p>Momentos independentes escolhidos pelo CortaAI, prontos para revisar, editar e publicar.</p>
+          <p>Cada corte é um momento independente, selecionado pelo potencial de retenção e pronto para publicação.</p>
         </div>
         <Link className="btn-soft results-schedule-link" to="/schedule"><CalendarClock size={17}/> Agendamentos</Link>
       </div>
@@ -240,34 +213,25 @@ export default function Results() {
           const title = extra?.title || clip.title || 'Corte selecionado'
           const description = extra?.description || 'Corte selecionado automaticamente pelo CortaAI.'
           const hashtags = extra?.hashtags?.length ? extra.hashtags : (clip.hashtags || [])
+          const score = Math.max(0, Math.min(100, Math.round(Number(clip.score || 0))))
 
           return (
             <article className="clip-card clip-card-final" key={clip.id}>
               <div className="vertical-preview">
+                <span className="clip-score-overlay"><i /> {score}% VIRAL</span>
                 {clip.signedUrl
                   ? <video controls preload="metadata" src={clip.signedUrl}/>
                   : <div className="caption-pill">Prévia indisponível</div>}
               </div>
 
               <div className="clip-meta">
-                <div className="clip-score-line">
-                  <div className="cortascore-heading">
-                    <strong>CortaScore {Math.round(Number(clip.score || 0))}</strong>
-                    <span className="cortascore-label">{cortaScoreLabel(Number(clip.score || 0))}</span>
-                  </div>
-                  <span>{Math.round(Number(clip.duration_seconds || 0))}s • {clip.format || '9:16'}</span>
-                </div>
-
-                <div className="cortascore-breakdown">
-                  <span>Base <strong>{Math.round(Number(clip.score_base ?? clip.score ?? 0))}</strong></span>
-                  <span>Tendência <strong>+{Math.max(0, Math.round(Number(clip.trend_boost || 0)))}</strong></span>
-                  {clip.trend_status && <span>Status <strong>{clip.trend_status}</strong></span>}
-                  {!!extra?.trend_matches?.length && (
-                    <span title={extra.trend_matches.join(', ')}>Sinais de tendência <strong>{extra.trend_matches.length}</strong></span>
-                  )}
-                </div>
-
                 <h3 className="clip-title">{title}</h3>
+                <div className="clip-technical-meta">
+                  <span>{Math.round(Number(clip.duration_seconds || 0))}s</span>
+                  <span>{clip.format || '9:16'}</span>
+                  {clip.trend_status && <span>{clip.trend_status}</span>}
+                </div>
+
                 <p className="clip-description">{description}</p>
 
                 {hashtags.length > 0 && (
