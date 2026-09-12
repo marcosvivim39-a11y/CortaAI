@@ -8,6 +8,12 @@ import '../results-redesign.css'
 
 type ClipWithUrl = ClipRow & { signedUrl?: string }
 
+const TITLE_STOPWORDS = new Set([
+  'a', 'ao', 'aos', 'as', 'com', 'como', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'essa', 'esse',
+  'esta', 'este', 'isso', 'na', 'nas', 'no', 'nos', 'o', 'os', 'ou', 'para', 'por', 'pra', 'pro',
+  'que', 'se', 'sem', 'sua', 'suas', 'um', 'uma', 'uns', 'umas',
+])
+
 function cortaScoreLabel(score: number) {
   if (score >= 90) return 'Excelente'
   if (score >= 80) return 'Muito forte'
@@ -49,8 +55,12 @@ function temporalOverlap(a: ClipRow, b: ClipRow) {
 }
 
 function titleSimilarity(a?: string | null, b?: string | null) {
-  const wordsA = new Set(normalizedTitle(a).split(' ').filter(word => word.length >= 3))
-  const wordsB = new Set(normalizedTitle(b).split(' ').filter(word => word.length >= 3))
+  const meaningfulWords = (value?: string | null) => normalizedTitle(value)
+    .split(' ')
+    .filter(word => word.length >= 3 && !TITLE_STOPWORDS.has(word))
+
+  const wordsA = new Set(meaningfulWords(a))
+  const wordsB = new Set(meaningfulWords(b))
   if (!wordsA.size || !wordsB.size) return 0
 
   let intersection = 0
