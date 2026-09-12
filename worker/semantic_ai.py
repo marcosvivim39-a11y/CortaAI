@@ -189,11 +189,11 @@ def _has_weak_narrative_axis(row: dict) -> bool:
         _safe_axis_score(row, "development_score"),
         _safe_axis_score(row, "conclusion_score"),
     ]
-    complete_scores = [score for score in axis_scores if score is not None]
-    # Mantem compatibilidade se o provedor omitir os novos campos. Quando ele
-    # responde aos tres eixos, nenhum deles pode ser muito fraco so porque a
-    # nota geral ficou alta por gancho ou tendencia.
-    return len(complete_scores) == 3 and min(complete_scores) < MIN_NARRATIVE_AXIS_SCORE
+    available_scores = [score for score in axis_scores if score is not None]
+    # Mantem compatibilidade quando o provedor antigo omite completamente os
+    # novos campos. Se ele enviar qualquer eixo, porem, uma nota fraca nao pode
+    # ser escondida pela ausencia dos demais nem pela nota geral do candidato.
+    return bool(available_scores) and min(available_scores) < MIN_NARRATIVE_AXIS_SCORE
 
 
 def rerank_candidates_with_ai(
