@@ -16,6 +16,7 @@ load_dotenv(ROOT / ".env")
 DEFAULT_GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 MIN_SEMANTIC_SCORE = 60.0
 MIN_FALLBACK_SCORE = 60.0
+MIN_NARRATIVE_AXIS_SCORE = 45.0
 
 
 def _env(name: str, default: str = "") -> str:
@@ -173,6 +174,28 @@ def _safe_ranking_score(row: object) -> float:
         return -1.0
 
 
+def _safe_axis_score(row: dict, key: str) -> float | None:
+    if key not in row or row.get(key) is None:
+        return None
+    try:
+        return max(0.0, min(100.0, float(row.get(key))))
+    except (TypeError, ValueError):
+        return None
+
+
+def _has_weak_narrative_axis(row: dict) -> bool:
+    axis_scores = [
+        _safe_axis_score(row, "hook_score"),
+        _safe_axis_score(row, "development_score"),
+        _safe_axis_score(row, "conclusion_score"),
+    ]
+    complete_scores = [score for score in axis_scores if score is not None]
+    # Mantem compatibilidade se o provedor omitir os novos campos. Quando ele
+    # responde aos tres eixos, nenhum deles pode ser muito fraco so porque a
+    # nota geral ficou alta por gancho ou tendencia.
+    return len(complete_scores) == 3 and min(complete_scores) < MIN_NARRATIVE_AXIS_SCORE
+
+
 def rerank_candidates_with_ai(
     candidates: list[dict],
     count: int,
@@ -257,6 +280,9 @@ def rerank_candidates_with_ai(
             "ranking": [{
                 "id": "inteiro correspondente ao candidato",
                 "score": "0 a 100",
+                "hook_score": "0 a 100 para forca e clareza da abertura",
+                "development_score": "0 a 100 para progressao e contexto do meio",
+                "conclusion_score": "0 a 100 para payoff, resposta ou fechamento",
                 "reason": "motivo curto em portugues, maximo 120 caracteres",
             }]
         },
@@ -296,6 +322,7 @@ def rerank_candidates_with_ai(
         selected_candidates = []
         duplicate_skips = 0
         weak_skips = 0
+        narrative_skips = 0
         for row in ranking:
             if len(clean) >= ranking_limit:
                 break
@@ -315,6 +342,9 @@ def rerank_candidates_with_ai(
             score = _safe_ranking_score(row)
             if score < MIN_SEMANTIC_SCORE:
                 weak_skips += 1
+                continue
+            if _has_weak_narrative_axis(row):
+                narrative_skips += 1
                 continue
             reason = re.sub(r"\s+", " ", str(row.get("reason") or "")).strip()[:160]
             clean.append({"id": idx, "score": round(score, 1), "reason": reason})
@@ -355,7 +385,8 @@ def rerank_candidates_with_ai(
         print(
             f"[semantic-ai] Gemini OK: modelo={model}, avaliados={len(pool)}, "
             f"ranking={len(clean)}, fracos_descartados={weak_skips}, "
-            f"repetidos_descartados={duplicate_skips}, complementos_locais={fallback_added}",
+            f"arco_fraco_descartados={narrative_skips}, repetidos_descartados={duplicate_skips}, "
+            f"complementos_locais={fallback_added}",
             flush=True,
         )
         return clean
