@@ -153,7 +153,7 @@ export default function Results() {
             try {
               signedUrl = await getSignedClipUrl(clip.storage_path)
             } catch {
-              // Uma URL de preview indisponível não deve esconder os outros cortes.
+              // Uma prévia indisponível não deve esconder os outros cortes.
             }
           }
 
@@ -161,14 +161,14 @@ export default function Results() {
         }))
 
         let metadata: ClipExtraMetadata[] = []
-        try { metadata = await getProjectClipMetadata(id) } catch { /* API local pode estar reiniciando */ }
+        try { metadata = await getProjectClipMetadata(id) } catch { /* metadados extras são opcionais */ }
 
         if (!stopped) {
           setClips(withUrls)
           setExtras(metadata)
         }
       } catch (e) {
-        if (!stopped) setError(e instanceof Error ? e.message : 'Falha ao carregar cortes.')
+        if (!stopped) setError(e instanceof Error ? e.message : 'Não foi possível carregar os cortes.')
       } finally {
         if (!stopped) setLoading(false)
       }
@@ -194,7 +194,7 @@ export default function Results() {
         <div>
           <span className="results-eyebrow">Análise concluída</span>
           <h1>{clips.length} {clips.length === 1 ? 'corte encontrado' : 'cortes encontrados'}</h1>
-          <p>Cada corte é um momento independente, selecionado pelo potencial de retenção e pronto para publicação.</p>
+          <p>Cada corte é um momento independente, escolhido pela força do conteúdo e pronto para revisar, editar ou publicar.</p>
         </div>
         <Link className="btn-soft results-schedule-link" to="/schedule"><CalendarClock size={17}/> Agendamentos</Link>
       </div>
@@ -203,7 +203,7 @@ export default function Results() {
       {!clips.length && !error && (
         <div className="panel">
           <h2>Nenhum corte disponível ainda.</h2>
-          <p className="muted">Quando o worker concluir o job, os resultados aparecerão aqui.</p>
+          <p className="muted">Quando a análise terminar, os cortes selecionados aparecerão aqui.</p>
         </div>
       )}
 
@@ -211,14 +211,14 @@ export default function Results() {
         {clips.map(clip => {
           const extra = extraMap.get(clip.id)
           const title = extra?.title || clip.title || 'Corte selecionado'
-          const description = extra?.description || 'Corte selecionado automaticamente pelo CortaAI.'
+          const description = extra?.description || 'Momento selecionado automaticamente pelo CortaAI para sua revisão.'
           const hashtags = extra?.hashtags?.length ? extra.hashtags : (clip.hashtags || [])
           const score = Math.max(0, Math.min(100, Math.round(Number(clip.score || 0))))
 
           return (
             <article className="clip-card clip-card-final" key={clip.id}>
               <div className="vertical-preview">
-                <span className="clip-score-overlay"><i /> {score}% VIRAL</span>
+                <span className="clip-score-overlay"><i /> CORTASCORE {score}</span>
                 {clip.signedUrl
                   ? <video controls preload="metadata" src={clip.signedUrl}/>
                   : <div className="caption-pill">Prévia indisponível</div>}
