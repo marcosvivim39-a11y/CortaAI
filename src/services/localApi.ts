@@ -6,6 +6,7 @@ import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/proj
 const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || '/cortaai-api').replace(/\/+$/, '')
 
 const clipPreviewCache = new Map<string, { url: string; expiresAt: number }>()
+const clipPreviewInFlight = new Map<string, Promise<string>>()
 const editorRenderCache = new Map<string, {
   result: { ok: boolean; storage_path: string; filename: string }
   expiresAt: number
@@ -338,19 +339,31 @@ export async function getClipPreviewUrl(clipId: string) {
   const cached = clipPreviewCache.get(clipId)
   if (cached && cached.expiresAt > Date.now()) return cached.url
 
-  const data = await api<{ ok: boolean; url: string; expires_in: number }>(
-    `/clips/${encodeURIComponent(clipId)}/preview-token`,
-    { method: 'POST' },
-  )
+  const inFlight = clipPreviewInFlight.get(clipId)
+  if (inFlight) return inFlight
 
-  const path = data.url.startsWith('/') ? data.url : `/${data.url}`
-  const url = `${API_BASE}${path}`
-  const lifetimeMs = Math.max(5, Number(data.expires_in || 0) - 15) * 1000
+  const request = (async () => {
+    const data = await api<{ ok: boolean; url: string; expires_in: number }>(
+      `/clips/${encodeURIComponent(clipId)}/preview-token`,
+      { method: 'POST' },
+    )
 
-  clipPreviewCache.set(clipId, {
-    url,
-    expiresAt: Date.now() + lifetimeMs,
-  })
+    const path = data.url.startsWith('/') ? data.url : `/${data.url}`
+    const url = `${API_BASE}${path}`
+    const lifetimeMs = Math.max(5, Number(data.expires_in || 0) - 15) * 1000
 
-  return url
+    clipPreviewCache.set(clipId, {
+      url,
+      expiresAt: Date.now() + lifetimeMs,
+    })
+
+    return url
+  })()
+
+  clipPreviewInFlight.set(clipId, request)
+  try {
+    return await request
+  } finally {
+    clipPreviewInFlight.delete(clipId)
+  }
 }
