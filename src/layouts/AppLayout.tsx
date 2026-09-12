@@ -1,9 +1,9 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { CalendarClock, Home, Plus, Settings, Sparkles, LogOut, Wrench } from 'lucide-react'
+import { CalendarClock, FolderOpen, LogOut, Plus, Settings, Wrench } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function AppLayout() {
-  const { profile, user, signOut, creditsUnlimited, isAdmin } = useAuth()
+  const { signOut, isAdmin } = useAuth()
   const nav = useNavigate()
 
   async function logout() {
@@ -12,41 +12,27 @@ export default function AppLayout() {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-dot">C</div><span>CortaAI</span></div>
-
-        <NavLink to="/dashboard"><Home size={18}/>Projetos</NavLink>
-        <NavLink to="/projects/new"><Plus size={18}/>Novo projeto</NavLink>
-        <NavLink to="/schedule"><CalendarClock size={18}/>Agendamentos</NavLink>
-        {isAdmin && (
-          <NavLink to="/maintenance">
-            <Wrench size={18}/>Manutenção
+    <div className="app-shell neural-shell">
+      <header className="neural-topbar">
+        <div className="neural-topbar-inner">
+          <NavLink className="neural-brand" to="/dashboard" aria-label="CortaAI">
+            <span className="neural-brand-orb">C</span>
+            <strong>Corta<span>AI</span></strong>
           </NavLink>
-        )}
-        <NavLink to="/settings"><Settings size={18}/>Configurações</NavLink>
 
-        <div className="sidebar-spacer" />
-
-        <div className="engine-card account-card">
-          <Sparkles size={18}/>
-          <div>
-            <strong>{profile?.role === 'owner' ? 'Owner' : (profile?.plan || 'free')}</strong>
-            <small>
-              {creditsUnlimited
-                ? 'Créditos ilimitados'
-                : `${profile?.credits_balance ?? 0} créditos`}
-            </small>
-            <small className="account-email">{user?.email}</small>
-          </div>
+          <nav className="neural-nav" aria-label="Navegação principal">
+            <NavLink to="/dashboard"><FolderOpen size={16}/> Projetos</NavLink>
+            <NavLink className="neural-new-project" to="/projects/new"><Plus size={17}/> Novo projeto</NavLink>
+            <NavLink to="/schedule"><CalendarClock size={16}/> Agendamentos</NavLink>
+            <NavLink to="/settings"><Settings size={16}/> Configurações</NavLink>
+            {isAdmin && <NavLink to="/maintenance"><Wrench size={16}/> Manutenção</NavLink>}
+            <span className="neural-online"><i/> ONLINE</span>
+            <button className="neural-logout" onClick={logout} title="Sair"><LogOut size={16}/></button>
+          </nav>
         </div>
+      </header>
 
-        <button className="sidebar-logout" onClick={logout}>
-          <LogOut size={17}/> Sair
-        </button>
-      </aside>
-
-      <main className="app-main"><Outlet/></main>
+      <main className="app-main neural-main"><Outlet/></main>
     </div>
   )
 }
