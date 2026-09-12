@@ -71,6 +71,14 @@ function isNearDuplicate(a: ClipRow, b: ClipRow) {
 
   if (a.video_id !== b.video_id) return false
   const similarity = titleSimilarity(a.title, b.title)
+
+  // Títulos praticamente iguais normalmente representam a mesma ideia selecionada
+  // em dois pontos muito próximos da análise, mesmo quando os intervalos não se sobrepõem.
+  if (similarity >= 0.9) return true
+
+  // Combina sinais moderados de texto e tempo para barrar variações do mesmo momento
+  // sem eliminar cortes realmente diferentes que só compartilham algumas palavras.
+  if (similarity >= 0.65 && overlap >= 0.45) return true
   if (similarity < 0.75) return false
 
   const ia = clipInterval(a)
