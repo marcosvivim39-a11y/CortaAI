@@ -7,6 +7,7 @@ import './styles.css'
 import './results-redesign.css'
 import './app-redesign.css'
 import './editor-timeline.css'
+import './neural-kinetic.css'
 import { applyTheme, getThemePreference } from './services/theme'
 
 applyTheme(getThemePreference())
