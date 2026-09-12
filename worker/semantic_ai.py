@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import unicodedata
@@ -169,7 +170,10 @@ def _safe_ranking_score(row: object) -> float:
     if not isinstance(row, dict):
         return -1.0
     try:
-        return max(0.0, min(100.0, float(row.get("score") or 0)))
+        score = float(row.get("score") or 0)
+        if not math.isfinite(score):
+            return -1.0
+        return max(0.0, min(100.0, score))
     except (TypeError, ValueError):
         return -1.0
 
@@ -178,9 +182,13 @@ def _safe_axis_score(row: dict, key: str) -> float | None:
     if key not in row or row.get(key) is None:
         return None
     try:
-        return max(0.0, min(100.0, float(row.get(key))))
+        score = float(row.get(key))
+        if not math.isfinite(score):
+            return -1.0
+        return max(0.0, min(100.0, score))
     except (TypeError, ValueError):
-        return None
+        # Campo presente, mas invalido: trate como eixo fraco em vez de ignora-lo.
+        return -1.0
 
 
 def _has_weak_narrative_axis(row: dict) -> bool:
@@ -191,8 +199,8 @@ def _has_weak_narrative_axis(row: dict) -> bool:
     ]
     available_scores = [score for score in axis_scores if score is not None]
     # Mantem compatibilidade quando o provedor antigo omite completamente os
-    # novos campos. Se ele enviar qualquer eixo, porem, uma nota fraca nao pode
-    # ser escondida pela ausencia dos demais nem pela nota geral do candidato.
+    # novos campos. Se ele enviar qualquer eixo, porem, uma nota fraca ou invalida
+    # nao pode ser escondida pela ausencia dos demais nem pela nota geral.
     return bool(available_scores) and min(available_scores) < MIN_NARRATIVE_AXIS_SCORE
 
 
