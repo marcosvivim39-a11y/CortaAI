@@ -195,6 +195,7 @@ def rerank_candidates_with_ai(
     max_pool = max(12, min(30, max(int(count) * 6, 12)))
     pool = candidates[:max_pool]
     compact = [_compact_candidate(row, idx) for idx, row in enumerate(pool)]
+    ranking_limit = min(len(pool), max(int(count) * 3, int(count) + 4))
 
     mode_hint = {
         "hooks": "priorize abertura irresistivel e curiosidade imediata",
@@ -219,6 +220,7 @@ def rerank_candidates_with_ai(
     user = {
         "task": "Ranquear candidatos de cortes de video com arco narrativo completo",
         "requested_count": int(count),
+        "ranking_limit": ranking_limit,
         "target_duration_seconds": int(target_duration),
         "mode": str(mode or "best"),
         "mode_goal": mode_hint,
@@ -231,6 +233,7 @@ def rerank_candidates_with_ai(
             "prefira um corte completo a um corte mais chamativo que termina sem payoff",
             "entre candidatos que contam o mesmo acontecimento, mantenha somente o melhor",
             "os cortes finais devem representar momentos diferentes do video",
+            "retorne ate ranking_limit alternativas fortes e distintas em ordem de qualidade para permitir substituicao segura de sobreposicoes",
         ],
         "criteria": [
             "gancho compreensivel nos primeiros segundos",
@@ -294,7 +297,7 @@ def rerank_candidates_with_ai(
         duplicate_skips = 0
         weak_skips = 0
         for row in ranking:
-            if len(clean) >= int(count):
+            if len(clean) >= ranking_limit:
                 break
             if not isinstance(row, dict):
                 continue
@@ -322,9 +325,9 @@ def rerank_candidates_with_ai(
         # candidatos ainda nao avaliados, semanticamente distintos e com arco local.
         # Um corte abaixo do piso minimo nao entra apenas para preencher quantidade.
         fallback_added = 0
-        if len(clean) < int(count):
+        if len(clean) < ranking_limit:
             for idx, candidate in enumerate(pool):
-                if len(clean) >= int(count):
+                if len(clean) >= ranking_limit:
                     break
                 if idx in seen:
                     continue
