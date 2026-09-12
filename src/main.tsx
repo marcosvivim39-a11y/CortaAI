@@ -9,6 +9,7 @@ import './app-redesign.css'
 import './editor-timeline.css'
 import './neural-kinetic.css'
 import './public-kinetic.css'
+import './neural-complete.css'
 import { applyTheme, getThemePreference } from './services/theme'
 
 applyTheme(getThemePreference())
