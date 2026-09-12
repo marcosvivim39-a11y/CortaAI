@@ -38,7 +38,7 @@ export default function Scheduler() {
     try {
       setItems(await getSchedules())
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Falha ao carregar agendamentos.')
+      setError(e instanceof Error ? e.message : 'Não foi possível carregar os agendamentos.')
     }
   }
 
@@ -72,7 +72,7 @@ export default function Scheduler() {
       } else if (!clipRows.some(row => row.id === clipId)) {
         setClipId(clipRows[0]?.id || '')
       }
-    }).catch(e => setError(e instanceof Error ? e.message : 'Falha ao carregar cortes.'))
+    }).catch(e => setError(e instanceof Error ? e.message : 'Não foi possível carregar os cortes deste projeto.'))
   }, [projectId])
 
   const selectedMeta = useMemo(() => metadata.find(x => x.clip_id === clipId), [metadata, clipId])
@@ -97,7 +97,7 @@ export default function Scheduler() {
 
     const when = new Date(scheduledAt)
     if (Number.isNaN(when.getTime())) {
-      setError('Data de agendamento inválida.')
+      setError('A data escolhida não é válida.')
       return
     }
 
@@ -110,7 +110,7 @@ export default function Scheduler() {
         scheduled_at: when.toISOString(),
         caption,
       })
-      setMessage('Agendamento criado.')
+      setMessage('Publicação agendada com sucesso.')
       await refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível criar o agendamento.')
@@ -124,7 +124,7 @@ export default function Scheduler() {
       await deleteSchedule(id)
       await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Falha ao remover agendamento.')
+      setError(e instanceof Error ? e.message : 'Não foi possível remover o agendamento.')
     }
   }
 
@@ -134,7 +134,7 @@ export default function Scheduler() {
       await runSchedule(id)
       await refresh()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Falha ao publicar.')
+      setError(e instanceof Error ? e.message : 'Não foi possível iniciar a publicação.')
     }
   }
 
@@ -188,7 +188,7 @@ export default function Scheduler() {
           </button>
 
           <p className="muted schedule-hint">
-            A fila e o horário funcionam localmente. Para publicar automaticamente, conecte a conta da plataforma no worker/.env.
+            A publicação automática depende da conexão da sua conta com a plataforma escolhida. Se a conexão não estiver disponível no horário marcado, o agendamento permanecerá aguardando.
           </p>
 
           {message && <div className="form-success">{message}</div>}
@@ -196,7 +196,7 @@ export default function Scheduler() {
         </form>
 
         <section className="panel schedule-list">
-          <h2>Fila</h2>
+          <h2>Próximas publicações</h2>
           {!items.length && <p className="muted">Nenhuma publicação agendada.</p>}
 
           {items.map(item => (
@@ -212,7 +212,7 @@ export default function Scheduler() {
 
               <div className="schedule-actions">
                 {item.status !== 'published' && (
-                  <button className="btn-soft" onClick={() => runNow(item.id)}><Play size={14}/> Tentar agora</button>
+                  <button className="btn-soft" onClick={() => runNow(item.id)}><Play size={14}/> Publicar agora</button>
                 )}
                 <button className="btn-soft" onClick={() => remove(item.id)}><Trash2 size={14}/> Remover</button>
               </div>
