@@ -64,7 +64,7 @@ export default function Maintenance() {
         <section className="panel">
           <h1>Acesso restrito</h1>
           <p className="muted">
-            O Painel de Manutenção está disponível apenas para administradores.
+            O painel de manutenção está disponível apenas para administradores.
           </p>
         </section>
       </div>
@@ -86,7 +86,7 @@ export default function Maintenance() {
           <span className="muted">Administração</span>
           <h1>Painel de Manutenção</h1>
           <p className="muted">
-            Estado técnico do CortaAI atualizado automaticamente.
+            Acompanhe o estado dos serviços e do processamento do CortaAI.
           </p>
         </div>
 
@@ -103,55 +103,38 @@ export default function Maintenance() {
         </button>
       </div>
 
-      {error && (
-        <div className="form-error">
-          {error}
-        </div>
-      )}
+      {error && <div className="form-error">{error}</div>}
 
       {data && (
         <>
           <div className="maintenance-grid">
-
             <section className="panel maintenance-card">
               <div className="maintenance-title">
                 <Server size={20}/>
-                <span>API</span>
+                <span>API local</span>
               </div>
 
-              <strong className={
-                data.api.online
-                  ? 'maintenance-ok'
-                  : 'maintenance-error'
-              }>
+              <strong className={data.api.online ? 'maintenance-ok' : 'maintenance-error'}>
                 {statusText(data.api.online)}
               </strong>
 
-              <small className="muted">
-                {data.api.service}
-              </small>
+              <small className="muted">{data.api.service}</small>
             </section>
 
             <section className="panel maintenance-card">
               <div className="maintenance-title">
                 <Cpu size={20}/>
-                <span>Worker</span>
+                <span>Mecanismo de processamento</span>
               </div>
 
-              <strong className={
-                data.worker.online
-                  ? 'maintenance-ok'
-                  : 'maintenance-error'
-              }>
+              <strong className={data.worker.online ? 'maintenance-ok' : 'maintenance-error'}>
                 {statusText(data.worker.online)}
               </strong>
 
-              <small className="muted">
-                Estado: {data.worker.state}
-              </small>
+              <small className="muted">Estado: {data.worker.state}</small>
 
               <small className="muted">
-                Heartbeat: {
+                Último sinal: {
                   data.worker.last_seen_seconds == null
                     ? 'indisponível'
                     : `${Math.round(data.worker.last_seen_seconds)}s atrás`
@@ -162,67 +145,34 @@ export default function Maintenance() {
             <section className="panel maintenance-card">
               <div className="maintenance-title">
                 <RefreshCw size={20}/>
-                <span>Fila</span>
+                <span>Fila de processamento</span>
               </div>
 
-              <strong>
-                {data.jobs.active} ativo(s)
-              </strong>
-
-              <small className="muted">
-                {data.jobs.queued} aguardando
-              </small>
-
-              <small className="muted">
-                {data.jobs.failed} com falha
-              </small>
+              <strong>{data.jobs.active} em andamento</strong>
+              <small className="muted">{data.jobs.queued} aguardando</small>
+              <small className="muted">{data.jobs.failed} com falha</small>
             </section>
 
             <section className="panel maintenance-card">
               <div className="maintenance-title">
                 <HardDrive size={20}/>
-                <span>Disco D:</span>
+                <span>Armazenamento local</span>
               </div>
 
-              <strong>
-                {data.disk.free_gb.toFixed(1)} GB livres
-              </strong>
-
-              <small className="muted">
-                {data.disk.used_percent.toFixed(1)}% utilizado
-              </small>
+              <strong>{data.disk.free_gb.toFixed(1)} GB livres</strong>
+              <small className="muted">{data.disk.used_percent.toFixed(1)}% utilizado</small>
             </section>
-
           </div>
 
           <section className="panel maintenance-jobs">
-            <h2>Resumo da fila</h2>
+            <h2>Resumo do processamento</h2>
 
             <div className="maintenance-job-grid">
-              <div>
-                <span>Total</span>
-                <strong>{data.jobs.total}</strong>
-              </div>
-
-              <div>
-                <span>Na fila</span>
-                <strong>{data.jobs.queued}</strong>
-              </div>
-
-              <div>
-                <span>Processando</span>
-                <strong>{data.jobs.active}</strong>
-              </div>
-
-              <div>
-                <span>Concluídos</span>
-                <strong>{data.jobs.completed}</strong>
-              </div>
-
-              <div>
-                <span>Falhas</span>
-                <strong>{data.jobs.failed}</strong>
-              </div>
+              <div><span>Total</span><strong>{data.jobs.total}</strong></div>
+              <div><span>Na fila</span><strong>{data.jobs.queued}</strong></div>
+              <div><span>Em andamento</span><strong>{data.jobs.active}</strong></div>
+              <div><span>Concluídos</span><strong>{data.jobs.completed}</strong></div>
+              <div><span>Falhas</span><strong>{data.jobs.failed}</strong></div>
             </div>
           </section>
 
@@ -230,9 +180,7 @@ export default function Maintenance() {
             <div className="maintenance-section-title">
               <div>
                 <h2>Erros recentes</h2>
-                <p className="muted">
-                  Últimos jobs que terminaram com falha.
-                </p>
+                <p className="muted">Últimos processamentos que terminaram com falha.</p>
               </div>
 
               {data.recent_errors.length === 0
@@ -248,27 +196,16 @@ export default function Maintenance() {
             ) : (
               <div className="maintenance-errors">
                 {data.recent_errors.map(item => (
-                  <article
-                    className="maintenance-error-row"
-                    key={item.id}
-                  >
+                  <article className="maintenance-error-row" key={item.id}>
                     <div>
-                      <strong>
-                        {item.current_step || 'Falha no processamento'}
-                      </strong>
-
+                      <strong>{item.current_step || 'Falha no processamento'}</strong>
                       <small className="muted">
-                        Job {item.id.slice(0, 8)}
-                        {item.progress != null
-                          ? ` • ${Math.round(item.progress)}%`
-                          : ''
-                        }
+                        Processo {item.id.slice(0, 8)}
+                        {item.progress != null ? ` • ${Math.round(item.progress)}%` : ''}
                       </small>
                     </div>
 
-                    <p>
-                      {item.error_message || 'Erro sem detalhes.'}
-                    </p>
+                    <p>{item.error_message || 'Erro sem detalhes.'}</p>
                   </article>
                 ))}
               </div>
@@ -276,9 +213,7 @@ export default function Maintenance() {
           </section>
 
           <p className="muted maintenance-updated">
-            Última atualização: {
-              new Date(data.generated_at).toLocaleTimeString()
-            }
+            Última atualização: {new Date(data.generated_at).toLocaleTimeString()}
           </p>
         </>
       )}
