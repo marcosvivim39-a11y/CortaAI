@@ -13,7 +13,7 @@ function statusLabel(status: string) {
     preparing: 'Preparando',
     transcribing: 'Transcrevendo',
     analyzing: 'Analisando',
-    rendering: 'Renderizando',
+    rendering: 'Preparando cortes',
     processing: 'Processando',
     completed: 'Concluído',
     failed: 'Falhou',
@@ -39,7 +39,7 @@ export default function Dashboard() {
     let stopped = false
     getProjects()
       .then(rows => { if (!stopped) setProjects(rows) })
-      .catch(e => { if (!stopped) setError(e instanceof Error ? e.message : 'Falha ao carregar projetos.') })
+      .catch(e => { if (!stopped) setError(e instanceof Error ? e.message : 'Não foi possível carregar seus projetos.') })
       .finally(() => { if (!stopped) setLoading(false) })
     return () => { stopped = true }
   }, [])
@@ -56,7 +56,7 @@ export default function Dashboard() {
       setProjects(current => current.filter(project => project.id !== deleteTarget.id))
       setSuccess(
         result.storage_warnings?.length
-          ? 'Projeto excluído. Alguns arquivos remotos não foram encontrados, mas o projeto foi removido.'
+          ? 'Projeto excluído. Alguns arquivos já não estavam disponíveis, mas os dados do projeto foram removidos.'
           : 'Projeto excluído permanentemente e espaço liberado.'
       )
       setDeleteTarget(null)
@@ -80,7 +80,7 @@ export default function Dashboard() {
       <div className="account-summary">
         <div>
           <span>Plano</span>
-          <strong>{profile?.role === 'owner' ? 'Owner' : (profile?.plan || 'Free')}</strong>
+          <strong>{profile?.role === 'owner' ? 'Administrador' : (profile?.plan || 'Free')}</strong>
         </div>
         <div>
           <span>Créditos</span>
@@ -101,7 +101,7 @@ export default function Dashboard() {
       {!loading && !projects.length && !error && (
         <div className="panel empty-state">
           <h2>Seu primeiro projeto começa aqui.</h2>
-          <p className="muted">Envie um vídeo e deixe o CortaAI encontrar os melhores momentos.</p>
+          <p className="muted">Envie um vídeo e deixe o CortaAI encontrar momentos fortes, completos e diferentes entre si.</p>
           <Link to="/projects/new" className="btn-primary"><Plus size={17}/> Criar projeto</Link>
         </div>
       )}
@@ -138,7 +138,7 @@ export default function Dashboard() {
                     {deletingId === p.id
                       ? <LoaderCircle className="spin" size={16}/>
                       : <Trash2 size={16}/>}
-                    {busy ? 'Em uso' : 'Excluir'}
+                    {busy ? 'Em processamento' : 'Excluir'}
                   </button>
                 </div>
               </div>
@@ -175,8 +175,7 @@ export default function Dashboard() {
             <div className="delete-modal-warning">
               <strong>Esta ação é permanente.</strong>
               <span>
-                Vídeo original, cortes, legendas, previews, arquivos do editor,
-                agendamentos e dados desse projeto serão removidos para liberar espaço.
+                O vídeo original, os cortes, as legendas, os previews, os dados do editor e os agendamentos deste projeto serão removidos.
               </span>
             </div>
 
