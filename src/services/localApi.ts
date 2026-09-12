@@ -5,6 +5,8 @@ import type { ClipExtraMetadata, EditorState, ScheduleItem } from '../types/proj
 // A custom VITE_CORTAAI_API_URL can still override this for staging/production.
 const API_BASE = (import.meta.env.VITE_CORTAAI_API_URL || '/cortaai-api').replace(/\/+$/, '')
 
+const videoPreviewCache = new Map<string, { url: string; expiresAt: number }>()
+const videoPreviewInFlight = new Map<string, Promise<string>>()
 const clipPreviewCache = new Map<string, { url: string; expiresAt: number }>()
 const clipPreviewInFlight = new Map<string, Promise<string>>()
 const editorRenderCache = new Map<string, {
@@ -41,12 +43,35 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function getVideoPreviewUrl(videoId: string) {
-  const data = await api<{ ok: boolean; url: string; expires_in: number }>(
-    `/videos/${encodeURIComponent(videoId)}/preview-token`,
-    { method: 'POST' },
-  )
-  const path = data.url.startsWith('/') ? data.url : `/${data.url}`
-  return `${API_BASE}${path}`
+  const cached = videoPreviewCache.get(videoId)
+  if (cached && cached.expiresAt > Date.now()) return cached.url
+
+  const inFlight = videoPreviewInFlight.get(videoId)
+  if (inFlight) return inFlight
+
+  const request = (async () => {
+    const data = await api<{ ok: boolean; url: string; expires_in: number }>(
+      `/videos/${encodeURIComponent(videoId)}/preview-token`,
+      { method: 'POST' },
+    )
+    const path = data.url.startsWith('/') ? data.url : `/${data.url}`
+    const url = `${API_BASE}${path}`
+    const lifetimeMs = Math.max(5, Number(data.expires_in || 0) - 15) * 1000
+
+    videoPreviewCache.set(videoId, {
+      url,
+      expiresAt: Date.now() + lifetimeMs,
+    })
+
+    return url
+  })()
+
+  videoPreviewInFlight.set(videoId, request)
+  try {
+    return await request
+  } finally {
+    videoPreviewInFlight.delete(videoId)
+  }
 }
 
 export async function getProjectClipMetadata(projectId: string) {
