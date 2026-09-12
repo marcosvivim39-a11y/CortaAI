@@ -103,12 +103,13 @@ function compactCacheHash(value: string) {
   return `${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`
 }
 
-function editorRenderKey(clipId: string, state: EditorState) {
+function normalizeEditorRenderState(state: EditorState) {
   const renderState = { ...state }
   delete renderState.last_export_storage_path
 
   // Hidden controls do not change the rendered MP4. Normalizing them keeps the
-  // cache reusable when the user edits settings from a disabled feature.
+  // cache reusable and avoids sending irrelevant data (including avatar Base64)
+  // to the local renderer when that feature is disabled.
   if (!renderState.captions) {
     renderState.captionText = ''
     renderState.captionStyle = 'classic'
@@ -147,7 +148,11 @@ function editorRenderKey(clipId: string, state: EditorState) {
     renderState.templateWatermarkY = 6
   }
 
-  const serialized = JSON.stringify(renderState)
+  return renderState
+}
+
+function editorRenderKey(clipId: string, state: EditorState) {
+  const serialized = JSON.stringify(normalizeEditorRenderState(state))
   return `${clipId}:${compactCacheHash(serialized)}`
 }
 
@@ -211,7 +216,8 @@ function writePersistentRenderCache(
 }
 
 export async function renderEditedClip(clipId: string, state: EditorState) {
-  const key = editorRenderKey(clipId, state)
+  const renderState = normalizeEditorRenderState(state)
+  const key = editorRenderKey(clipId, renderState)
   const memoryCached = editorRenderCache.get(key)
   if (memoryCached && memoryCached.expiresAt > Date.now()) return memoryCached.result
 
@@ -227,7 +233,7 @@ export async function renderEditedClip(clipId: string, state: EditorState) {
   const request = (async () => {
     const result = await api<{ ok: boolean; storage_path: string; filename: string }>(`/editor/render/${encodeURIComponent(clipId)}`, {
       method: 'POST',
-      body: JSON.stringify(state),
+      body: JSON.stringify(renderState),
     })
 
     const cached = {
