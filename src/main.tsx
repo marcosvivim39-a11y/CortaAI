@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import './styles.css'
 import './results-redesign.css'
 import './app-redesign.css'
+import './editor-timeline.css'
 import { applyTheme, getThemePreference } from './services/theme'
 
 applyTheme(getThemePreference())
