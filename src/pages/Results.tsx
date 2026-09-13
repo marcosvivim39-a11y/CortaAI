@@ -15,6 +15,21 @@ function cortaScoreLabel(score: number) {
   return 'Pode melhorar'
 }
 
+function trendStatusLabel(status?: string | null) {
+  if (!status) return ''
+  const labels: Record<string, string> = {
+    trending: 'Em alta',
+    rising: 'Crescendo',
+    hot: 'Em alta',
+    stable: 'Estável',
+    neutral: 'Neutro',
+    low: 'Baixo',
+    weak: 'Fraco',
+    strong: 'Forte',
+  }
+  return labels[status.toLowerCase()] || status
+}
+
 export default function Results() {
   const { id } = useParams()
   const [clips, setClips] = useState<ClipWithUrl[]>([])
@@ -36,14 +51,14 @@ export default function Results() {
         })))
 
         let metadata: ClipExtraMetadata[] = []
-        try { metadata = await getProjectClipMetadata(id) } catch { /* API local pode estar reiniciando */ }
+        try { metadata = await getProjectClipMetadata(id) } catch { /* o serviço pode estar reiniciando */ }
 
         if (!stopped) {
           setClips(withUrls)
           setExtras(metadata)
         }
-      } catch (e) {
-        if (!stopped) setError(e instanceof Error ? e.message : 'Falha ao carregar cortes.')
+      } catch {
+        if (!stopped) setError('Não foi possível carregar os cortes. Tente novamente.')
       } finally {
         if (!stopped) setLoading(false)
       }
@@ -75,7 +90,7 @@ export default function Results() {
       {!clips.length && !error && (
         <div className="panel">
           <h2>Nenhum corte disponível ainda.</h2>
-          <p className="muted">Quando o worker concluir o job, os resultados aparecerão aqui.</p>
+          <p className="muted">Assim que o processamento terminar, seus cortes aparecerão aqui.</p>
         </div>
       )}
 
@@ -106,7 +121,7 @@ export default function Results() {
                 <div className="cortascore-breakdown">
                   <span>Base <strong>{Math.round(Number(clip.score_base ?? clip.score ?? 0))}</strong></span>
                   <span>Tendência <strong>+{Math.max(0, Math.round(Number(clip.trend_boost || 0)))}</strong></span>
-                  {clip.trend_status && <span>Status <strong>{clip.trend_status}</strong></span>}
+                  {clip.trend_status && <span>Situação <strong>{trendStatusLabel(clip.trend_status)}</strong></span>}
                   {!!extra?.trend_matches?.length && (
                     <span title={extra.trend_matches.join(', ')}>Sinais de tendência <strong>{extra.trend_matches.length}</strong></span>
                   )}
@@ -130,7 +145,7 @@ export default function Results() {
                 </Link>
 
                 <Link className="btn-soft wide" to={`/schedule?clip=${encodeURIComponent(clip.id)}&project=${encodeURIComponent(id || '')}`}>
-                  <CalendarClock size={17}/> Agendar
+                  <CalendarClock size={17}/> Agendar publicação
                 </Link>
 
                 {clip.signedUrl && (
