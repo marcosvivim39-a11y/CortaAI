@@ -14,7 +14,20 @@ import {
 } from '../services/localApi'
 
 function statusText(online: boolean) {
-  return online ? 'Online' : 'Offline'
+  return online ? 'Conectado' : 'Desconectado'
+}
+
+function workerStateText(state: string) {
+  const labels: Record<string, string> = {
+    online: 'Conectado',
+    offline: 'Desconectado',
+    idle: 'Disponível',
+    busy: 'Ocupado',
+    processing: 'Processando',
+    running: 'Em execução',
+    error: 'Com erro',
+  }
+  return labels[state] || state
 }
 
 export default function Maintenance() {
@@ -135,7 +148,7 @@ export default function Maintenance() {
             <section className="panel maintenance-card">
               <div className="maintenance-title">
                 <Cpu size={20}/>
-                <span>Worker</span>
+                <span>Processador de vídeos</span>
               </div>
 
               <strong className={
@@ -147,11 +160,11 @@ export default function Maintenance() {
               </strong>
 
               <small className="muted">
-                Estado: {data.worker.state}
+                Estado: {workerStateText(data.worker.state)}
               </small>
 
               <small className="muted">
-                Heartbeat: {
+                Última comunicação: {
                   data.worker.last_seen_seconds == null
                     ? 'indisponível'
                     : `${Math.round(data.worker.last_seen_seconds)}s atrás`
@@ -166,7 +179,7 @@ export default function Maintenance() {
               </div>
 
               <strong>
-                {data.jobs.active} ativo(s)
+                {data.jobs.active} em processamento
               </strong>
 
               <small className="muted">
@@ -231,7 +244,7 @@ export default function Maintenance() {
               <div>
                 <h2>Erros recentes</h2>
                 <p className="muted">
-                  Últimos jobs que terminaram com falha.
+                  Últimos processamentos que terminaram com falha.
                 </p>
               </div>
 
@@ -258,7 +271,7 @@ export default function Maintenance() {
                       </strong>
 
                       <small className="muted">
-                        Job {item.id.slice(0, 8)}
+                        Processo {item.id.slice(0, 8)}
                         {item.progress != null
                           ? ` • ${Math.round(item.progress)}%`
                           : ''
@@ -277,7 +290,7 @@ export default function Maintenance() {
 
           <p className="muted maintenance-updated">
             Última atualização: {
-              new Date(data.generated_at).toLocaleTimeString()
+              new Date(data.generated_at).toLocaleTimeString('pt-BR')
             }
           </p>
         </>
