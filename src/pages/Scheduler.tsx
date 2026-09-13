@@ -159,7 +159,7 @@ export default function Scheduler() {
               <option value="">Selecione um corte</option>
               {clips.map((clip, index) => (
                 <option key={clip.id} value={clip.id}>
-                  {clip.title || `Corte ${index + 1}`} • {Math.round(Number(clip.score || 0))} pts
+                  {clip.title || `Corte ${index + 1}`} • {Math.round(Number(clip.score || 0))} pontos
                 </option>
               ))}
             </select>
@@ -188,7 +188,7 @@ export default function Scheduler() {
           </button>
 
           <p className="muted schedule-hint">
-            A fila e o horário funcionam localmente. Para publicar automaticamente, conecte a conta da plataforma no worker/.env.
+            A fila e o horário funcionam localmente. Para publicar automaticamente, conecte a conta da plataforma nas configurações do servidor.
           </p>
 
           {message && <div className="form-success">{message}</div>}
