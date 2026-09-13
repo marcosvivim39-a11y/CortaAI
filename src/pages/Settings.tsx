@@ -41,13 +41,16 @@ export default function Settings() {
       .eq('id', profile.id)
 
     if (error) {
-      setMessage(error.message)
+      setMessage('Não foi possível salvar o perfil. Tente novamente.')
       return
     }
 
     await refreshProfile()
-    setMessage('Perfil salvo.')
+    setMessage('Perfil salvo com sucesso.')
   }
+
+  const roleLabel = profile?.role === 'owner' || profile?.role === 'admin' ? 'Administrador' : 'Usuário'
+  const planLabel = profile?.plan === 'free' || !profile?.plan ? 'Grátis' : profile.plan
 
   return (
     <div className="page narrow">
@@ -73,7 +76,7 @@ export default function Settings() {
           >
             <Monitor size={21}/>
             <strong>Sistema</strong>
-            <span>Segue o tema do Windows.</span>
+            <span>Usa automaticamente o tema definido no seu dispositivo.</span>
           </button>
 
           <button
@@ -83,7 +86,7 @@ export default function Settings() {
           >
             <Sun size={21}/>
             <strong>Claro</strong>
-            <span>Interface clara do CortaAI.</span>
+            <span>Usa a interface clara do CortaAI.</span>
           </button>
 
           <button
@@ -93,10 +96,10 @@ export default function Settings() {
           >
             <Moon size={21}/>
             <strong>Escuro</strong>
-            <span>Interface escura para editar à noite.</span>
+            <span>Usa a interface escura do CortaAI.</span>
           </button>
         </div>
-        <p className="muted appearance-note">A troca é instantânea e fica salva neste navegador.</p>
+        <p className="muted appearance-note">A alteração é instantânea e fica salva neste navegador.</p>
       </section>
 
       <form className="panel" onSubmit={save}>
@@ -104,13 +107,13 @@ export default function Settings() {
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Nome" />
 
         <div className="settings-meta">
-          <div><span>Função</span><strong>{profile?.role || 'user'}</strong></div>
-          <div><span>Plano</span><strong>{profile?.plan || 'free'}</strong></div>
-          <div><span>Créditos</span><strong>{creditsUnlimited ? '∞' : (profile?.credits_balance ?? 0)}</strong></div>
+          <div><span>Tipo de conta</span><strong>{roleLabel}</strong></div>
+          <div><span>Plano</span><strong>{planLabel}</strong></div>
+          <div><span>Créditos</span><strong>{creditsUnlimited ? 'Ilimitados' : (profile?.credits_balance ?? 0)}</strong></div>
         </div>
 
         {message && <div className="form-success">{message}</div>}
-        <button className="btn-dark">Salvar</button>
+        <button className="btn-dark">Salvar alterações</button>
       </form>
     </div>
   )
