@@ -11,6 +11,12 @@ export default function AppLayout() {
     nav('/')
   }
 
+  const accountLabel = profile?.role === 'owner'
+    ? 'Administrador'
+    : profile?.role === 'admin'
+      ? 'Administrador'
+      : (profile?.plan === 'free' || !profile?.plan ? 'Grátis' : profile.plan)
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -31,7 +37,7 @@ export default function AppLayout() {
         <div className="engine-card account-card">
           <Sparkles size={18}/>
           <div>
-            <strong>{profile?.role === 'owner' ? 'Owner' : (profile?.plan || 'free')}</strong>
+            <strong>{accountLabel}</strong>
             <small>
               {creditsUnlimited
                 ? 'Créditos ilimitados'
