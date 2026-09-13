@@ -45,8 +45,8 @@ export default function Processing() {
         setWorker(workerState)
         setError('')
         if (j?.status === 'completed') nav(`/projects/${id}/results`, { replace: true })
-      } catch (e) {
-        if (!stopped) setError('Falha ao consultar processamento. Tente novamente em instantes.')
+      } catch {
+        if (!stopped) setError('Não foi possível consultar o processamento. Tente novamente em instantes.')
       }
     }
 
@@ -87,16 +87,16 @@ export default function Processing() {
         </div>
 
         <p className="processing-current-step">
-          {job?.current_step || 'Aguardando um worker disponível.'}
+          {job?.current_step || 'Aguardando o mecanismo de processamento ficar disponível.'}
         </p>
 
         {job?.status === 'queued' && (
           <div className={`queue-note ${worker?.online ? 'worker-online' : 'worker-offline'}`}>
             {worker?.online
               ? worker.busy
-                ? 'Worker online e ocupado. Seu trabalho está na fila e começa automaticamente assim que ele liberar.'
-                : 'Worker online. Seu trabalho será iniciado automaticamente.'
-              : 'Worker offline. Inicie o CortaAI Engine; o job permanece seguro na fila e será retomado quando o worker voltar.'}
+                ? 'O mecanismo de processamento está ocupado. Seu vídeo está na fila e começará automaticamente assim que houver disponibilidade.'
+                : 'O mecanismo de processamento está disponível. Seu vídeo será iniciado automaticamente.'
+              : 'O mecanismo de processamento está desconectado. Seu vídeo permanecerá seguro na fila e será retomado quando o serviço voltar.'}
           </div>
         )}
 
@@ -105,7 +105,7 @@ export default function Processing() {
         )}
 
         {error && <div className="form-error">{error}</div>}
-        <Link to="/dashboard" className="btn-soft">Voltar ao dashboard</Link>
+        <Link to="/dashboard" className="btn-soft">Voltar aos projetos</Link>
       </div>
     </div>
   )
