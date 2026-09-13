@@ -13,12 +13,12 @@ function statusLabel(status: string) {
     preparing: 'Preparando',
     transcribing: 'Transcrevendo',
     analyzing: 'Analisando',
-    rendering: 'Renderizando',
+    rendering: 'Gerando cortes',
     processing: 'Processando',
     completed: 'Concluído',
     failed: 'Falhou',
   }
-  return labels[status] || status
+  return labels[status] || 'Em andamento'
 }
 
 function projectBusy(status: string) {
@@ -34,12 +34,15 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectRow | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const firstName = profile?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'Criador'
+  const planLabel = profile?.role === 'owner' || profile?.role === 'admin'
+    ? 'Administrador'
+    : (profile?.plan === 'free' || !profile?.plan ? 'Grátis' : profile.plan)
 
   useEffect(() => {
     let stopped = false
     getProjects()
       .then(rows => { if (!stopped) setProjects(rows) })
-      .catch(e => { if (!stopped) setError(e instanceof Error ? e.message : 'Falha ao carregar projetos.') })
+      .catch(() => { if (!stopped) setError('Não foi possível carregar seus projetos. Tente novamente.') })
       .finally(() => { if (!stopped) setLoading(false) })
     return () => { stopped = true }
   }, [])
@@ -60,8 +63,8 @@ export default function Dashboard() {
           : 'Projeto excluído permanentemente e espaço liberado.'
       )
       setDeleteTarget(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível excluir o projeto.')
+    } catch {
+      setError('Não foi possível excluir o projeto. Tente novamente.')
     } finally {
       setDeletingId(null)
     }
@@ -80,7 +83,7 @@ export default function Dashboard() {
       <div className="account-summary">
         <div>
           <span>Plano</span>
-          <strong>{profile?.role === 'owner' ? 'Owner' : (profile?.plan || 'Free')}</strong>
+          <strong>{planLabel}</strong>
         </div>
         <div>
           <span>Créditos</span>
@@ -175,8 +178,8 @@ export default function Dashboard() {
             <div className="delete-modal-warning">
               <strong>Esta ação é permanente.</strong>
               <span>
-                Vídeo original, cortes, legendas, previews, arquivos do editor,
-                agendamentos e dados desse projeto serão removidos para liberar espaço.
+                Vídeo original, cortes, legendas, prévias, arquivos do editor,
+                agendamentos e dados deste projeto serão removidos para liberar espaço.
               </span>
             </div>
 
