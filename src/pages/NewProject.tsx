@@ -139,7 +139,7 @@ export default function NewProject() {
           }
           const onError = () => {
             cleanup()
-            reject(new Error('Não foi possível ler o vídeo local para montar a timeline.'))
+            reject(new Error('Não foi possível ler o vídeo local para montar a linha do tempo.'))
           }
           video.addEventListener('loadedmetadata', onReady, { once: true })
           video.addEventListener('error', onError, { once: true })
@@ -160,7 +160,7 @@ export default function NewProject() {
       canvas.width = 192
       canvas.height = 108
       const ctx = canvas.getContext('2d', { alpha: false })
-      if (!ctx) throw new Error('Canvas indisponível para gerar a timeline.')
+      if (!ctx) throw new Error('Não foi possível gerar a linha do tempo do vídeo.')
 
       const frames: StoryboardFrame[] = []
 
@@ -171,7 +171,7 @@ export default function NewProject() {
         }
         const onError = () => {
           cleanup()
-          reject(new Error('Falha ao ler um frame do vídeo local.'))
+          reject(new Error('Falha ao ler um quadro do vídeo local.'))
         }
         const cleanup = () => {
           video.removeEventListener('seeked', onSeeked)
@@ -215,10 +215,7 @@ export default function NewProject() {
           image: canvas.toDataURL('image/jpeg', 0.58),
         })
 
-        // Mostra os frames conforme ficam prontos, sem esperar a timeline inteira.
         setStoryboard([...frames])
-
-        // Libera a UI entre seeks em vídeos grandes.
         await new Promise(resolve => window.setTimeout(resolve, 0))
       }
     } finally {
@@ -251,7 +248,6 @@ export default function NewProject() {
     }
   }, [])
 
-
   useEffect(() => {
     if (source !== 'upload' || !previewUrl || fileDuration <= 0) return
 
@@ -267,7 +263,7 @@ export default function NewProject() {
   }, [fileDuration, generateLocalStoryboard, previewUrl, source])
 
   async function prepareTimeline(video: VideoRow, knownDuration?: number) {
-    setStatus('Montando timeline visual...')
+    setStatus('Montando a linha do tempo visual...')
     const videoUrl = await getVideoPreviewUrl(video.id)
     setTimelineVideoUrl(videoUrl)
 
@@ -277,7 +273,7 @@ export default function NewProject() {
     setRangeStart(0)
     setRangeEnd(duration)
     setPlayhead(0)
-    setStatus('Timeline pronta. Escolha exatamente o trecho que a IA deve analisar.')
+    setStatus('Linha do tempo pronta. Escolha exatamente o trecho que a IA deve analisar.')
   }
 
   function resetTimeline() {
@@ -324,7 +320,7 @@ export default function NewProject() {
     try {
       const info = await getYoutubeInfo(url)
       setYoutubeInfo(info)
-      setYoutubeMessage('Vídeo encontrado. Confira o preview antes de importar.')
+      setYoutubeMessage('Vídeo encontrado. Confira a prévia antes de importar.')
       setStatus('')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não foi possível carregar o vídeo do YouTube.')
@@ -348,11 +344,11 @@ export default function NewProject() {
       const nextProjectName = (youtubeInfo.title || 'Vídeo do YouTube').slice(0, 80)
       const project = await createProject(nextProjectName)
 
-      setStatus('Preparando download do YouTube...')
+      setStatus('Preparando a importação do YouTube...')
       const imported = await importYoutubeVideo(url, project.id, update => {
         const nextProgress = Math.max(0, Math.min(100, Math.round(update.progress || 0)))
         setYoutubeProgress(nextProgress)
-        setStatus(update.message || `Baixando vídeo do YouTube... ${nextProgress}%`)
+        setStatus(`Importando vídeo do YouTube... ${nextProgress}%`)
       })
 
       setYoutubeProgress(100)
@@ -427,7 +423,7 @@ export default function NewProject() {
     if (!uploadedProject || !uploadedVideo || busy) return
 
     if (selectedDuration < 8) {
-      setError('Selecione pelo menos 8 segundos na timeline.')
+      setError('Selecione pelo menos 8 segundos na linha do tempo.')
       return
     }
 
@@ -648,7 +644,7 @@ export default function NewProject() {
 
                     {youtubeInfo.youtube_id ? (
                       <iframe
-                        title="Preview do YouTube"
+                        title="Prévia do YouTube"
                         src={`https://www.youtube.com/embed/${youtubeInfo.youtube_id}`}
                         style={{ width: '100%', aspectRatio: '16 / 9', border: 0, borderRadius: 12 }}
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -689,14 +685,14 @@ export default function NewProject() {
             {youtubeImporting && (
               <div className="real-upload" style={{ marginTop: 16 }}>
                 <div className="upload-meta">
-                  <span>{status || 'Baixando vídeo do YouTube...'}</span>
+                  <span>{status || 'Importando vídeo do YouTube...'}</span>
                   <strong>{youtubeProgress}%</strong>
                 </div>
                 <div className="big-progress">
                   <div style={{ width: `${youtubeProgress}%` }}/>
                 </div>
                 <small>
-                  O download continua no servidor mesmo em vídeos grandes.
+                  A importação continua no servidor enquanto o vídeo é preparado.
                 </small>
               </div>
             )}
@@ -747,7 +743,7 @@ export default function NewProject() {
                       }}
                     />
                     <small className="muted" style={{ display: 'block', marginTop: 10 }}>
-                      A timeline usa o arquivo direto do seu computador e aparece antes do upload terminar.
+                      A linha do tempo usa o vídeo diretamente do seu computador e aparece antes do envio terminar.
                     </small>
                   </div>
                 )}
@@ -799,7 +795,7 @@ export default function NewProject() {
               <span className="timeline-kicker"><Film size={15}/> SELEÇÃO VISUAL</span>
               <h2>2. Marque diretamente no vídeo o trecho que a IA deve analisar</h2>
               <p className="muted">
-                Arraste as duas alças sobre os frames. A IA vai ignorar introdução, intervalo ou qualquer parte fora da seleção.
+                Arraste as duas alças sobre as prévias do vídeo. A IA vai ignorar introduções, intervalos e qualquer parte fora da seleção.
               </p>
             </div>
             <div className="selection-summary">
@@ -863,7 +859,7 @@ export default function NewProject() {
           <div className="visual-timeline-wrap">
             <div className="timeline-time-row">
               <span>{formatTime(windowStart)}</span>
-              <span>{storyboardBusy ? (storyboard.length ? 'Completando frames locais...' : 'Preparando visual...') : 'Arraste as alças roxas'}</span>
+              <span>{storyboardBusy ? (storyboard.length ? 'Carregando as prévias do vídeo...' : 'Preparando a visualização...') : 'Arraste as alças roxas'}</span>
               <span>{formatTime(windowEnd)}</span>
             </div>
 
@@ -944,17 +940,17 @@ export default function NewProject() {
         <section className="panel">
           <h2>3. Configure os cortes</h2>
           <p className="muted">
-            A IA procura momentos completos dentro da seleção, prioriza picos de interesse e entrega os cortes na ordem em que aconteceram.
+            A IA procura momentos completos dentro da seleção e prioriza os trechos com maior potencial, cada um com começo, contexto, desenvolvimento e conclusão.
           </p>
 
           <div className="smart-analysis-note">
-            <strong>Nova análise CortaAI</strong>
-            <span>Contexto → gancho → pico de interesse → conclusão. Sem transformar os cortes em partes contínuas do mesmo trecho.</span>
+            <strong>Análise inteligente do CortaAI</strong>
+            <span>Contexto → gancho → pico de interesse → conclusão. Cada corte é tratado como um resultado independente.</span>
           </div>
 
           <div className="credit-model-note">
             <strong>Créditos por resultado</strong>
-            <span>Sem teto fixo de duração do vídeo. O saldo limita a quantidade de cortes gerados: cada corte concluído consome 1 crédito.</span>
+            <span>Sem limite fixo para a duração do vídeo. O saldo limita a quantidade de cortes gerados: cada corte concluído consome 1 crédito.</span>
           </div>
 
           <div className="form-grid">
@@ -997,7 +993,7 @@ export default function NewProject() {
               Estilo da análise
               <select value={mode} onChange={e => setMode(e.target.value)}>
                 <option value="best">Melhores momentos / interesse</option>
-                <option value="hooks">Hooks fortes</option>
+                <option value="hooks">Ganchos fortes</option>
                 <option value="educational">Educativo / informação</option>
                 <option value="funny">Leve / engraçado</option>
               </select>
@@ -1029,4 +1025,3 @@ export default function NewProject() {
     </div>
   )
 }
-
