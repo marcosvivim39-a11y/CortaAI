@@ -15,6 +15,29 @@ const steps = [
 
 const order = ['queued', 'preparing', 'transcribing', 'analyzing', 'rendering', 'completed']
 
+function currentStepText(job: JobRow | null) {
+  if (!job) return 'Aguardando o início do processamento.'
+
+  switch (job.status) {
+    case 'queued':
+      return 'Seu vídeo está aguardando na fila.'
+    case 'preparing':
+      return 'Preparando o trecho selecionado para análise.'
+    case 'transcribing':
+      return 'Transcrevendo o conteúdo do vídeo.'
+    case 'analyzing':
+      return 'Analisando contexto, ganchos, emoção e conclusão.'
+    case 'rendering':
+      return 'Gerando e finalizando seus cortes.'
+    case 'completed':
+      return 'Processamento concluído.'
+    case 'failed':
+      return 'Não foi possível concluir o processamento.'
+    default:
+      return 'Processando seu vídeo.'
+  }
+}
+
 export default function Processing() {
   const { id } = useParams()
   const nav = useNavigate()
@@ -87,7 +110,7 @@ export default function Processing() {
         </div>
 
         <p className="processing-current-step">
-          {job?.current_step || 'Aguardando o mecanismo de processamento ficar disponível.'}
+          {currentStepText(job)}
         </p>
 
         {job?.status === 'queued' && (
@@ -101,7 +124,7 @@ export default function Processing() {
         )}
 
         {job?.status === 'failed' && (
-          <div className="form-error">{job.error_message || 'O processamento falhou.'}</div>
+          <div className="form-error">Não foi possível concluir este vídeo. Tente novamente.</div>
         )}
 
         {error && <div className="form-error">{error}</div>}
