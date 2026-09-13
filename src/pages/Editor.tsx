@@ -59,8 +59,8 @@ type BuiltinTemplate = {
 const builtinTemplates: BuiltinTemplate[] = [
   {
     id: 'social-headline',
-    name: 'Social Headline',
-    description: 'Perfil, headline, CTA e marca em um layout social.',
+    name: 'Perfil em Destaque',
+    description: 'Perfil, chamada principal, chamada para ação e marca em um visual social.',
     settings: {
       format: '9:16', zoom: 1, volume: 1, captions: true,
       captionStyle: 'clean', captionPosition: 'custom',
@@ -70,7 +70,7 @@ const builtinTemplates: BuiltinTemplate[] = [
       templateAvatar: true, templateAvatarDataUrl: '', templateAvatarSize: 1,
       templateProfileName: true, templateProfileNameSize: 1, templateProfileNameText: 'Seu nome',
       templateUsername: true, templateUsernameText: '@seuusuario', templateUsernameSize: 1,
-      templateHeadline: true, templateHeadlineText: 'Digite aqui sua headline', templateHeadlineSize: 1,
+      templateHeadline: true, templateHeadlineText: 'Digite aqui sua chamada principal', templateHeadlineSize: 1,
       templateCta: true, templateCtaText: 'Clique em seguir', templateCtaSize: 1,
       templateCtaX: 50, templateCtaY: 91,
       templateWatermark: false, templateWatermarkText: 'CortaAI', templateWatermarkSize: 1,
@@ -79,13 +79,13 @@ const builtinTemplates: BuiltinTemplate[] = [
   },
   {
     id: 'viral-impact',
-    name: 'Viral Impacto',
+    name: 'Impacto Viral',
     description: '9:16, legenda forte e centralizada na área segura.',
     settings: { format: '9:16', zoom: 1, volume: 1, captions: true, captionStyle: 'impact', captionPosition: 'custom', captionSize: 30, captionY: 78, captionWidth: 88 },
   },
   {
     id: 'podcast-clean',
-    name: 'Podcast Clean',
+    name: 'Podcast Limpo',
     description: 'Visual limpo para podcast, entrevista e conteúdo falado.',
     settings: { format: '9:16', zoom: 1, volume: 1, captions: true, captionStyle: 'clean', captionPosition: 'custom', captionSize: 24, captionY: 82, captionWidth: 88 },
   },
@@ -129,7 +129,7 @@ function stateToTemplate(state: EditorState): EditorTemplateSettings {
     templateUsernameText: state.templateUsernameText || '@seuusuario',
     templateUsernameSize: Number(state.templateUsernameSize ?? 1),
     templateHeadline: state.templateHeadline ?? true,
-    templateHeadlineText: state.templateHeadlineText || 'Digite aqui sua headline',
+    templateHeadlineText: state.templateHeadlineText || 'Digite aqui sua chamada principal',
     templateHeadlineSize: Number(state.templateHeadlineSize ?? 1),
     templateCta: state.templateCta ?? true,
     templateCtaText: state.templateCtaText || 'Clique em seguir',
@@ -172,7 +172,7 @@ const defaultState: EditorState = {
   templateUsernameText: '@seuusuario',
   templateUsernameSize: 1,
   templateHeadline: true,
-  templateHeadlineText: 'Digite aqui sua headline',
+  templateHeadlineText: 'Digite aqui sua chamada principal',
   templateHeadlineSize: 1,
   templateCta: true,
   templateCtaText: 'Clique em seguir',
@@ -232,12 +232,9 @@ export default function Editor() {
         let previewIsOriginal = false
         setPreviewPreparing(true)
         try {
-          // CORTAAI_EDITOR_READY_CLIP_PREVIEW
-          // O Editor reproduz o MP4 do corte pronto, nao o video original longo.
           signedUrl = await getClipPreviewUrl(found.id)
           previewIsOriginal = false
         } catch {
-          // Se o preview local falhar, continua usando o corte pronto do Storage.
           signedUrl = fallbackSignedUrl
           previewIsOriginal = false
         } finally {
@@ -251,7 +248,7 @@ export default function Editor() {
             const subtitleResponse = await fetch(subtitleUrl)
             if (subtitleResponse.ok) cues = parseSrt(await subtitleResponse.text())
           } catch {
-            // Legenda fixa ainda funciona mesmo se o SRT nao carregar.
+            // A legenda fixa continua funcionando mesmo se a transcrição não carregar.
           }
         }
 
@@ -290,7 +287,7 @@ export default function Editor() {
     setSaveStatus('saving')
     const timer = window.setTimeout(async () => {
       localStorage.setItem(storageKey, JSON.stringify(state))
-      try { await saveEditorState(clipId, state) } catch { /* mantém fallback local */ }
+      try { await saveEditorState(clipId, state) } catch { /* mantém cópia local */ }
       setSaveStatus('saved')
       window.setTimeout(() => setSaveStatus('idle'), 1100)
     }, 500)
@@ -351,7 +348,7 @@ export default function Editor() {
       canvas.width = size
       canvas.height = size
       const ctx = canvas.getContext('2d')
-      if (!ctx) throw new Error('Canvas indisponível.')
+      if (!ctx) throw new Error('Não foi possível preparar a imagem.')
 
       const side = Math.min(image.naturalWidth, image.naturalHeight)
       const sx = (image.naturalWidth - side) / 2
@@ -411,7 +408,7 @@ export default function Editor() {
   function renderFreeCortaAiWatermark() {
     if (!isFreePlan) return null
     return (
-      <div className="cortaai-free-watermark" aria-label="Marca CortaAI obrigatória no plano Free">
+      <div className="cortaai-free-watermark" aria-label="Marca CortaAI obrigatória no plano Grátis">
         <strong>CortaAI</strong>
         <span>Feito com CortaAI</span>
       </div>
@@ -458,7 +455,7 @@ export default function Editor() {
             {state.templateUsername && <span style={{fontSize:`${7*Math.max(.5,Math.min(2,Number(state.templateUsernameSize??1)))}px`}}>{state.templateUsernameText || '@seuusuario'}</span>}
           </div>
         </div>}
-        {state.templateHeadline && <div className="template-headline" style={{fontSize:`${11*Math.max(.5,Math.min(2,Number(state.templateHeadlineSize??1)))}px`}}>{state.templateHeadlineText || 'Digite aqui sua headline'}</div>}
+        {state.templateHeadline && <div className="template-headline" style={{fontSize:`${11*Math.max(.5,Math.min(2,Number(state.templateHeadlineSize??1)))}px`}}>{state.templateHeadlineText || 'Digite aqui sua chamada principal'}</div>}
       </div>}
 
       {state.templateCta && <div
@@ -554,7 +551,7 @@ export default function Editor() {
     try {
       setTemplates(await getEditorTemplates())
     } catch (e) {
-      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível carregar seus templates.')
+      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível carregar seus modelos.')
     } finally {
       setTemplatesLoading(false)
     }
@@ -586,7 +583,7 @@ export default function Editor() {
       templateUsernameText: settings.templateUsernameText || '@seuusuario',
       templateUsernameSize: Number(settings.templateUsernameSize ?? 1),
       templateHeadline: settings.templateHeadline ?? true,
-      templateHeadlineText: settings.templateHeadlineText || 'Digite aqui sua headline',
+      templateHeadlineText: settings.templateHeadlineText || 'Digite aqui sua chamada principal',
       templateHeadlineSize: Number(settings.templateHeadlineSize ?? 1),
       templateCta: settings.templateCta ?? true,
       templateCtaText: settings.templateCtaText || 'Clique em seguir',
@@ -600,13 +597,13 @@ export default function Editor() {
       templateWatermarkY: Number(settings.templateWatermarkY ?? 6),
     })
     if (videoRef.current) videoRef.current.volume = Math.max(0, Math.min(1, Number(settings.volume ?? 1)))
-    setTemplateMessage('Template aplicado. O conteúdo e os pontos de corte foram preservados.')
+    setTemplateMessage('Modelo aplicado. O conteúdo e os pontos de corte foram preservados.')
   }
 
   async function saveCurrentTemplate() {
     const name = templateName.trim()
     if (!name) {
-      setTemplateMessage('Digite um nome para salvar seu template.')
+      setTemplateMessage('Digite um nome para salvar seu modelo.')
       return
     }
     setTemplatesLoading(true)
@@ -615,30 +612,29 @@ export default function Editor() {
       const created = await createEditorTemplate(name, stateToTemplate(state))
       setTemplates(items => [created, ...items])
       setTemplateName('')
-      setTemplateMessage(`Template "${created.name}" salvo no seu perfil.`)
+      setTemplateMessage(`Modelo "${created.name}" salvo no seu perfil.`)
     } catch (e) {
-      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível salvar o template.')
+      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível salvar o modelo.')
     } finally {
       setTemplatesLoading(false)
     }
   }
 
   async function removeTemplate(template: EditorTemplateRow) {
-    if (!window.confirm(`Excluir o template "${template.name}"?`)) return
+    if (!window.confirm(`Excluir o modelo "${template.name}"?`)) return
     setTemplatesLoading(true)
     setTemplateMessage('')
     try {
       await deleteEditorTemplate(template.id)
       setTemplates(items => items.filter(item => item.id !== template.id))
-      setTemplateMessage('Template excluído.')
+      setTemplateMessage('Modelo excluído.')
     } catch (e) {
-      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível excluir o template.')
+      setTemplateMessage(e instanceof Error ? e.message : 'Não foi possível excluir o modelo.')
     } finally {
       setTemplatesLoading(false)
     }
   }
 
-  // CORTAAI_RENDER_PROGRESS
   useEffect(() => {
     if (!rendering) {
       setRenderProgress(0)
@@ -658,6 +654,7 @@ export default function Editor() {
 
     return () => window.clearInterval(timer)
   }, [rendering])
+
   async function exportEdited() {
     if (!clipId) return
     setRendering(true)
@@ -675,7 +672,7 @@ export default function Editor() {
       const response = await fetch(url)
 
       if (!response.ok) {
-        throw new Error('Não foi possível baixar o vídeo renderizado.')
+        throw new Error('Não foi possível baixar o vídeo gerado.')
       }
 
       const blob = await response.blob()
@@ -696,7 +693,7 @@ export default function Editor() {
     }
   }
 
-  if (loading) return <div className="page"><p>Abrindo CortaAI Editor...</p></div>
+  if (loading) return <div className="page"><p>Abrindo o editor do CortaAI...</p></div>
 
   return (
     <div className="page editor-page">
@@ -706,18 +703,18 @@ export default function Editor() {
         </button>
 
         <div>
-          <strong>CortaAI Editor</strong>
+          <strong>Editor do CortaAI</strong>
           <span className="muted editor-saved">
-            {saveStatus === 'saving' ? 'Salvando...' : saveStatus === 'saved' ? 'Salvo ✓' : 'Autosave ativo'}
+            {saveStatus === 'saving' ? 'Salvando...' : saveStatus === 'saved' ? 'Salvo ✓' : 'Salvamento automático ativo'}
           </span>
         </div>
 
         <div className="editor-actions">
-          <button className="icon-btn" onClick={undo} disabled={!history.length}><RotateCcw size={18}/></button>
-          <button className="icon-btn" onClick={redo} disabled={!future.length}><RotateCw size={18}/></button>
+          <button className="icon-btn" onClick={undo} disabled={!history.length} title="Desfazer"><RotateCcw size={18}/></button>
+          <button className="icon-btn" onClick={redo} disabled={!future.length} title="Refazer"><RotateCw size={18}/></button>
           <button className="btn-primary" onClick={exportEdited} disabled={rendering}>
             {rendering ? <LoaderCircle className="spin" size={17}/> : <Download size={17}/>}
-            {rendering ? `Renderizando ${renderProgress}%` : 'Baixar vídeo editado'}
+            {rendering ? `Gerando vídeo ${renderProgress}%` : 'Baixar vídeo editado'}
           </button>
         </div>
       </div>
@@ -728,7 +725,7 @@ export default function Editor() {
         <div className="editor-shell">
           <aside className="editor-tools">
             <button className={tab === 'templates' ? 'active' : ''} onClick={() => setTab('templates')}>
-              <span className="template-tool-icon" aria-hidden="true">▦</span>Templates
+              <span className="template-tool-icon" aria-hidden="true">▦</span>Modelos
             </button>
             <button className={tab === 'cut' ? 'active' : ''} onClick={() => setTab('cut')}><Scissors size={19}/>Cortar</button>
             <button className={tab === 'captions' ? 'active' : ''} onClick={() => setTab('captions')}><Captions size={19}/>Legendas</button>
@@ -755,7 +752,7 @@ export default function Editor() {
                       onTimeUpdate={handlePreviewTime}
                       onSeeking={handlePreviewTime}
                       onVolumeChange={e => {e.currentTarget.volume=state.volume}}
-                    /> : <div className="muted">{previewPreparing?'Preparando preview...':'Preview indisponível'}</div>}
+                    /> : <div className="muted">{previewPreparing ? 'Preparando prévia...' : 'Prévia indisponível'}</div>}
                     {state.text && <div className="editor-overlay-text">{state.text}</div>}
                     {state.captions && liveCaptionText && <div
                       className={`editor-caption caption-live caption-style-${state.captionStyle || 'classic'}`}
@@ -781,7 +778,7 @@ export default function Editor() {
                   onTimeUpdate={handlePreviewTime}
                   onSeeking={handlePreviewTime}
                   onVolumeChange={e => { e.currentTarget.volume = state.volume }}
-                /> : <div className="muted">{previewPreparing ? 'Preparando preview limpo...' : 'Preview indisponível'}</div>}
+                /> : <div className="muted">{previewPreparing ? 'Preparando prévia limpa...' : 'Prévia indisponível'}</div>}
                 {state.text && <div className="editor-overlay-text">{state.text}</div>}
                 {state.captions && liveCaptionText && <div
                   className={`editor-caption caption-live caption-style-${state.captionStyle || 'classic'} ${tab === 'captions' ? 'is-editing' : ''}`}
@@ -799,7 +796,7 @@ export default function Editor() {
           <aside className={`editor-properties ${tab === 'templates' ? 'template-studio-properties' : ''}`}>
             {tab === 'templates' && <>
               <div className="template-panel-title">
-                <h3>Template Studio</h3>
+                <h3>Editor de modelos</h3>
                 <p className="muted">Edite de um lado e confira o resultado limpo do outro.</p>
               </div>
 
@@ -809,11 +806,11 @@ export default function Editor() {
                 <button type="button" className={templateViewMode==='result'?'active':''} onClick={()=>setTemplateViewMode('result')}>Só resultado</button>
               </div>
 
-              <label className="template-toggle-row"><span><strong>Camada do template</strong><small>Cabeçalho, CTA e marca.</small></span><input type="checkbox" checked={Boolean(state.templateStudioEnabled)} onChange={e=>change({templateStudioEnabled:e.target.checked})}/></label>
+              <label className="template-toggle-row"><span><strong>Camada do modelo</strong><small>Cabeçalho, chamada para ação e marca.</small></span><input type="checkbox" checked={Boolean(state.templateStudioEnabled)} onChange={e=>change({templateStudioEnabled:e.target.checked})}/></label>
 
               <label>Fundo do cabeçalho</label>
               <select value={state.templateSurface||'glass'} onChange={e=>change({templateSurface:e.target.value as EditorState['templateSurface']})}>
-                <option value="white">Branco</option><option value="black">Preto</option><option value="glass">Glass</option><option value="transparent">Transparente</option>
+                <option value="white">Branco</option><option value="black">Preto</option><option value="glass">Vidro</option><option value="transparent">Transparente</option>
               </select>
 
               <label>Tamanho do cabeçalho <strong>{Math.round(Number(state.templateHeaderScale??1)*100)}%</strong></label>
@@ -822,7 +819,7 @@ export default function Editor() {
               <div className="template-section-label">Cabeçalho</div>
 
               <div className="template-control-card">
-                <label className="template-toggle-row"><span><strong>Avatar</strong><small>Foto do perfil no template.</small></span><input type="checkbox" checked={state.templateAvatar??true} onChange={e=>change({templateAvatar:e.target.checked})}/></label>
+                <label className="template-toggle-row"><span><strong>Avatar</strong><small>Foto do perfil no modelo.</small></span><input type="checkbox" checked={state.templateAvatar??true} onChange={e=>change({templateAvatar:e.target.checked})}/></label>
                 <label className="template-file-button">
                   {state.templateAvatarDataUrl ? 'Trocar foto do avatar' : 'Adicionar foto do avatar'}
                   <input type="file" accept="image/*" onChange={e=>{void setTemplateAvatarFile(e.target.files?.[0]);e.currentTarget.value=''}}/>
@@ -847,19 +844,19 @@ export default function Editor() {
               </div>
 
               <div className="template-control-card">
-                <label className="template-toggle-row"><span><strong>Headline</strong></span><input type="checkbox" checked={state.templateHeadline??true} onChange={e=>change({templateHeadline:e.target.checked})}/></label>
-                <textarea rows={3} value={state.templateHeadlineText||''} placeholder="Digite aqui sua headline" onChange={e=>change({templateHeadlineText:e.target.value})}/>
-                <label>Tamanho da headline <strong>{Math.round(Number(state.templateHeadlineSize??1)*100)}%</strong></label>
+                <label className="template-toggle-row"><span><strong>Chamada principal</strong></span><input type="checkbox" checked={state.templateHeadline??true} onChange={e=>change({templateHeadline:e.target.checked})}/></label>
+                <textarea rows={3} value={state.templateHeadlineText||''} placeholder="Digite aqui sua chamada principal" onChange={e=>change({templateHeadlineText:e.target.value})}/>
+                <label>Tamanho da chamada <strong>{Math.round(Number(state.templateHeadlineSize??1)*100)}%</strong></label>
                 <input type="range" min=".5" max="2" step=".05" value={Number(state.templateHeadlineSize??1)} onChange={e=>change({templateHeadlineSize:Number(e.target.value)})}/>
               </div>
 
-              <small className="template-hint">O painel rola sozinho. O preview continua visível enquanto você ajusta. Arraste cabeçalho, CTA e marca na tela EDIÇÃO.</small>
+              <small className="template-hint">O painel rola sozinho. A prévia continua visível enquanto você ajusta. Arraste o cabeçalho, a chamada para ação e a marca na tela de edição.</small>
 
-              <div className="template-section-label">CTA</div>
+              <div className="template-section-label">Chamada para ação</div>
               <div className="template-control-card">
-                <label className="template-toggle-row"><span><strong>Mostrar CTA</strong></span><input type="checkbox" checked={state.templateCta??true} onChange={e=>change({templateCta:e.target.checked})}/></label>
+                <label className="template-toggle-row"><span><strong>Mostrar chamada para ação</strong></span><input type="checkbox" checked={state.templateCta??true} onChange={e=>change({templateCta:e.target.checked})}/></label>
                 <input value={state.templateCtaText||''} placeholder="Clique em seguir" onChange={e=>change({templateCtaText:e.target.value})}/>
-                <label>Tamanho do CTA <strong>{Math.round(Number(state.templateCtaSize??1)*100)}%</strong></label>
+                <label>Tamanho da chamada <strong>{Math.round(Number(state.templateCtaSize??1)*100)}%</strong></label>
                 <input type="range" min=".5" max="2" step=".05" value={Number(state.templateCtaSize??1)} onChange={e=>change({templateCtaSize:Number(e.target.value)})}/>
               </div>
 
@@ -869,9 +866,9 @@ export default function Editor() {
                   <div className="template-control-card free-watermark-lock">
                     <div className="free-watermark-lock-head">
                       <strong>🔒 Feito com CortaAI</strong>
-                      <span>Obrigatória no Free</span>
+                      <span>Obrigatória no plano Grátis</span>
                     </div>
-                    <p>A marca aparece animada no preview e no MP4 exportado. No plano Free ela não pode ser removida, ocultada, reduzida ou movida para fora da tela.</p>
+                    <p>A marca aparece animada na prévia e no MP4 gerado. No plano Grátis ela não pode ser removida, ocultada, reduzida ou movida para fora da tela.</p>
                   </div>
                 </>
               )}
@@ -884,7 +881,7 @@ export default function Editor() {
                 <input type="range" min=".5" max="2" step=".05" value={Number(state.templateWatermarkSize??1)} onChange={e=>change({templateWatermarkSize:Number(e.target.value)})}/>
               </div>
 
-              <div className="template-section-label">Prontos do CortaAI</div>
+              <div className="template-section-label">Modelos prontos do CortaAI</div>
               <div className="template-grid">
                 {builtinTemplates.map(template => (
                   <article key={template.id} className="template-card">
@@ -901,7 +898,7 @@ export default function Editor() {
                 ))}
               </div>
 
-              <div className="template-section-label">Meu template</div>
+              <div className="template-section-label">Meu modelo</div>
               <div className="template-save-box">
                 <input
                   value={templateName}
@@ -911,16 +908,16 @@ export default function Editor() {
                   onKeyDown={e => { if (e.key === 'Enter') void saveCurrentTemplate() }}
                 />
                 <button type="button" className="btn-primary" disabled={templatesLoading} onClick={() => void saveCurrentTemplate()}>
-                  Salvar atual
+                  Salvar modelo atual
                 </button>
-                <small>Salva formato, legenda e o Template Studio. Não copia o texto do vídeo nem início/fim do corte.</small>
+                <small>Salva formato, legenda e o editor de modelos. Não copia o texto do vídeo nem o início e o fim do corte.</small>
               </div>
 
-              <div className="template-section-label">Meus templates salvos</div>
+              <div className="template-section-label">Meus modelos salvos</div>
               {templatesLoading && templates.length === 0
-                ? <p className="muted">Carregando templates...</p>
+                ? <p className="muted">Carregando modelos...</p>
                 : templates.length === 0
-                  ? <div className="template-empty">Nenhum template salvo ainda.</div>
+                  ? <div className="template-empty">Nenhum modelo salvo ainda.</div>
                   : <div className="template-saved-list">
                       {templates.map(template => (
                         <div className="template-saved-row" key={template.id}>
@@ -928,7 +925,7 @@ export default function Editor() {
                             <strong>{template.name}</strong>
                             <span>{template.settings.format} / {template.settings.captions ? 'Legenda ativa' : 'Sem legenda'}</span>
                           </button>
-                          <button type="button" className="template-delete" aria-label={`Excluir ${template.name}`} title="Excluir template" onClick={() => void removeTemplate(template)}>×</button>
+                          <button type="button" className="template-delete" aria-label={`Excluir ${template.name}`} title="Excluir modelo" onClick={() => void removeTemplate(template)}>×</button>
                         </div>
                       ))}
                     </div>
@@ -965,7 +962,7 @@ export default function Editor() {
             </>}
 
             {tab === 'captions' && <>
-              <h3>Legendas V2</h3>
+              <h3>Legendas</h3>
               <label className="toggle-row">
                 <input type="checkbox" checked={state.captions} onChange={e => change({ captions: e.target.checked })}/>
                 <span>Mostrar legendas</span>
@@ -983,7 +980,7 @@ export default function Editor() {
               <div className="caption-style-grid">
                 {([
                   ['classic', 'Clássica'],
-                  ['clean', 'Clean'],
+                  ['clean', 'Limpa'],
                   ['impact', 'Impacto'],
                 ] as const).map(([value, label]) => (
                   <button
@@ -1048,12 +1045,12 @@ export default function Editor() {
               />
 
               <div className="caption-live-tip">
-                <strong>Prévia ao vivo:</strong> dê play e arraste a legenda diretamente no vídeo.
+                <strong>Prévia ao vivo:</strong> reproduza o vídeo e arraste a legenda diretamente na prévia.
                 Se o campo Texto estiver vazio, a transcrição automática acompanha o tempo do corte.
               </div>
 
               <p className="muted caption-help">
-                Tamanho, estilo, largura e posição são salvos no editor e aplicados na exportação.
+                Tamanho, estilo, largura e posição são salvos no editor e aplicados ao gerar o vídeo.
               </p>
             </>}
 
@@ -1066,11 +1063,11 @@ export default function Editor() {
               <h3>Enquadramento</h3>
               <label>Formato</label>
               <select value={state.format} onChange={e => change({ format: e.target.value })}>
-                <option value="9:16">9:16 — Shorts/Reels/TikTok</option>
+                <option value="9:16">9:16 — Shorts / Reels / TikTok</option>
                 <option value="1:1">1:1 — Quadrado</option>
                 <option value="16:9">16:9 — YouTube</option>
               </select>
-              <label>Zoom <strong>{state.zoom.toFixed(2)}x</strong></label>
+              <label>Ampliação <strong>{state.zoom.toFixed(2)}x</strong></label>
               <input type="range" min="1" max="2" step=".05" value={state.zoom} onChange={e => change({ zoom: Number(e.target.value) })}/>
             </>}
 
@@ -1095,7 +1092,7 @@ export default function Editor() {
 
         <section className="editor-timeline panel">
           <div className="timeline-top">
-            <strong>Timeline</strong>
+            <strong>Linha do tempo</strong>
             <span>{state.start.toFixed(1)}s — {state.end.toFixed(1)}s</span>
           </div>
           <div className="timeline-track">
@@ -1110,8 +1107,8 @@ export default function Editor() {
         </section>
 
         <div className="editor-note">
-          As alterações são salvas automaticamente. <strong>Exportar</strong> renderiza um novo MP4 com FFmpeg.
-          O agendamento usa a última exportação do editor quando existir.
+          As alterações são salvas automaticamente. <strong>Baixar vídeo editado</strong> gera um novo arquivo MP4.
+          O agendamento usa a última versão gerada pelo editor quando existir.
         </div>
       </>}
     </div>
