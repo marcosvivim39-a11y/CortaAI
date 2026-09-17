@@ -22,6 +22,10 @@ import {
   X,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { createJob, createProject, createVideoRecord } from '../services/projects'
+import { deleteProjectCompletely } from '../services/localApi'
+import { importYoutubeVideo } from '../services/upload'
+import type { ProcessingSettings } from '../types/project'
 import {
   cleanupRadar,
   getRadarItems,
@@ -48,6 +52,14 @@ const sortModes = [
   { key: 'new', label: 'Novos' },
   { key: 'today', label: 'Hoje' },
 ] as const
+
+const RADAR_DEFAULT_SETTINGS: ProcessingSettings = {
+  clips_count: 5,
+  clip_duration: 45,
+  format: '9:16',
+  mode: 'best',
+  captions: true,
+}
 
 function compactNumber(value?: number) {
   const safe = Number(value || 0)
@@ -203,18 +215,54 @@ export default function Radar() {
 
   async function useItem(item: RadarItem) {
     setWorking(true)
+    setError('')
+    let projectId = ''
+
     try {
-      await markRadarItemUsed(item.id)
-      if (item.source_url) {
-        sessionStorage.setItem('cortaai_radar_source_url', item.source_url)
+      if (item.source_type !== 'youtube' || !item.source_url) {
+        await markRadarItemUsed(item.id)
+        sessionStorage.setItem('cortaai_radar_source_url', item.source_url || '')
         sessionStorage.setItem('cortaai_radar_source_title', item.title)
-        try { await navigator.clipboard.writeText(item.source_url) } catch {}
+        if (item.source_url) {
+          try { await navigator.clipboard.writeText(item.source_url) } catch {}
+        }
+        setSelected(null)
+        nav('/projects/new')
+        return
       }
-      setNotice('Fonte separada para o CortaAI. O link também foi copiado.')
+
+      setNotice('Criando projeto do Radar...')
+      const project = await createProject(item.title.slice(0, 80) || 'Radar Viral')
+      projectId = project.id
+
+      setNotice('Importando o vídeo escolhido...')
+      const imported = await importYoutubeVideo(item.source_url, project.id, progress => {
+        const percent = Math.max(0, Math.min(100, Number(progress.progress || 0)))
+        setNotice(`Importando vídeo do Radar: ${Math.round(percent)}%`)
+      })
+
+      const video = await createVideoRecord({
+        projectId: project.id,
+        filename: imported.filename || `${item.source_id || 'radar'}.mp4`,
+        storagePath: imported.storage_path,
+        sizeBytes: Number(imported.size_bytes || 0),
+      })
+
+      setNotice('Enviando para a IA encontrar os melhores cortes...')
+      await createJob({
+        projectId: project.id,
+        videoId: video.id,
+        settings: RADAR_DEFAULT_SETTINGS,
+      })
+
+      await markRadarItemUsed(item.id)
       setSelected(null)
-      nav('/projects/new')
+      nav(`/projects/${project.id}/processing`)
     } catch (err: any) {
-      setError(err?.message || 'Não foi possível separar este item.')
+      if (projectId) {
+        try { await deleteProjectCompletely(projectId) } catch {}
+      }
+      setError(err?.message || 'Não foi possível preparar este conteúdo no CortaAI.')
     } finally {
       setWorking(false)
     }
@@ -230,7 +278,7 @@ export default function Radar() {
         <div>
           <div className="radar-eyebrow"><Sparkles size={14} /> CortaAI Intelligence</div>
           <h1>Em Alta</h1>
-          <p>Conteúdos e assuntos quentes encontrados automaticamente. Escolha o que vale transformar em corte.</p>
+          <p>Conteúdos e assuntos quentes encontrados automaticamente. Escolha um vídeo e o CortaAI prepara os melhores cortes.</p>
         </div>
         <div className="radar-hero-stats">
           <div><strong>{activeCount}</strong><span>ativos agora</span></div>
@@ -337,7 +385,9 @@ export default function Radar() {
                 </div>
                 <div className="radar-card-actions">
                   <button onClick={() => setSelected(item)}>Visualizar</button>
-                  <button className="primary" onClick={() => useItem(item)} disabled={working}>Usar no CortaAI</button>
+                  <button className="primary" onClick={() => useItem(item)} disabled={working}>
+                    {item.source_type === 'youtube' ? 'Cortar agora' : 'Usar no CortaAI'}
+                  </button>
                 </div>
               </div>
             </article>
@@ -380,7 +430,8 @@ export default function Radar() {
                   </button>
                 )}
                 <button className="primary" onClick={() => useItem(selected)} disabled={working}>
-                  <Sparkles size={16} /> Usar este conteúdo
+                  {working ? <LoaderCircle size={16} className="spin" /> : <Sparkles size={16} />}
+                  {selected.source_type === 'youtube' ? 'Importar e achar cortes' : 'Usar este conteúdo'}
                 </button>
               </div>
               <small className="radar-rights-note">Use apenas conteúdo próprio, autorizado ou licenciado para republicação.</small>
