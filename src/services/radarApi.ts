@@ -43,6 +43,8 @@ export interface RadarItem {
   likes?: number
   comments?: number
   viral_score: number
+  ai_quality?: number
+  curator?: string
   corta_score?: number | null
   status: string
   trend_status?: string
@@ -65,7 +67,7 @@ export interface RadarSettings {
   expiry_hours: number
   region: string
   youtube_enabled: boolean
-  max_youtube_per_topic: number
+  youtube_popular_limit: number
 }
 
 export interface RadarStatusPayload {
@@ -77,14 +79,17 @@ export interface RadarStatusPayload {
     next_run_at?: string
     topics_found?: number
     items_added?: number
+    youtube_items_added?: number
     items_active?: number
     items_removed?: number
+    curator?: string
     last_error?: string | null
   }
   settings: RadarSettings
   provider: {
     google_trends: string
     youtube: string
+    curator?: string
   }
 }
 
