@@ -17,6 +17,11 @@ export default defineConfig({
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/cortaai-api/, ''),
       },
+      '/cortaai-radar': {
+        target: 'http://127.0.0.1:8001',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/cortaai-radar/, ''),
+      },
     },
   },
 })
