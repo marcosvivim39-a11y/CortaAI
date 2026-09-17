@@ -1,5 +1,5 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
-import { CalendarClock, Home, Plus, Settings, Sparkles, LogOut, Wrench } from 'lucide-react'
+import { CalendarClock, Flame, Home, Plus, Settings, Sparkles, LogOut, Wrench } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function AppLayout() {
@@ -23,6 +23,7 @@ export default function AppLayout() {
         <div className="brand"><div className="brand-dot">C</div><span>CortaAI</span></div>
 
         <NavLink to="/dashboard"><Home size={18}/>Projetos</NavLink>
+        <NavLink to="/radar"><Flame size={18}/>Em Alta</NavLink>
         <NavLink to="/projects/new"><Plus size={18}/>Novo projeto</NavLink>
         <NavLink to="/schedule"><CalendarClock size={18}/>Agendamentos</NavLink>
         {isAdmin && (
