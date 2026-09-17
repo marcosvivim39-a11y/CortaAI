@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -71,12 +72,12 @@ DEFAULT_SETTINGS = {
     "expiry_hours": 48,
     "region": "BR",
     "youtube_enabled": True,
-    "max_youtube_per_topic": 1,
+    "youtube_popular_limit": 25,
 }
 
 GOOGLE_TRENDS_RSS = "https://trends.google.com/trending/rss?geo={region}"
-YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 YOUTUBE_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
+GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 CATEGORY_RULES = {
     "futebol": {
@@ -105,6 +106,7 @@ CATEGORY_RULES = {
         "marvel", "cinema", "famoso", "famosa",
     },
 }
+VALID_CATEGORIES = set(CATEGORY_RULES)
 
 _store_lock = threading.RLock()
 _cycle_lock = threading.Lock()
@@ -112,7 +114,7 @@ _scheduler_started = False
 _scheduler_guard = threading.Lock()
 _scheduler_stop = threading.Event()
 
-app = FastAPI(title="CortaAI Radar Viral API", version="1.0.0")
+app = FastAPI(title="CortaAI Radar Viral API", version="1.1.0")
 
 _configured_origins = [
     item.strip()
@@ -137,7 +139,7 @@ class RadarSettingsPayload(BaseModel):
     max_new_items_per_cycle: int | None = None
     expiry_hours: int | None = None
     youtube_enabled: bool | None = None
-    max_youtube_per_topic: int | None = None
+    youtube_popular_limit: int | None = None
 
 
 def _read_json(path: Path, fallback: Any) -> Any:
@@ -155,22 +157,30 @@ def _write_json(path: Path, payload: Any) -> None:
     tmp.replace(path)
 
 
+def _normalize_settings(raw: dict | None) -> dict:
+    current = {**DEFAULT_SETTINGS, **(raw or {})}
+    current["enabled"] = bool(current.get("enabled"))
+    current["interval_minutes"] = max(15, min(1440, _safe_int(current.get("interval_minutes"), 60)))
+    current["max_active_items"] = max(10, min(500, _safe_int(current.get("max_active_items"), 100)))
+    current["max_new_items_per_cycle"] = max(1, min(100, _safe_int(current.get("max_new_items_per_cycle"), 24)))
+    current["expiry_hours"] = max(6, min(168, _safe_int(current.get("expiry_hours"), 48)))
+    current["youtube_enabled"] = bool(current.get("youtube_enabled"))
+    current["youtube_popular_limit"] = max(5, min(50, _safe_int(current.get("youtube_popular_limit"), 25)))
+    current["region"] = str(current.get("region") or "BR").strip().upper()[:2] or "BR"
+    return current
+
+
 def load_settings() -> dict:
     with _store_lock:
         raw = _read_json(SETTINGS_FILE, {})
-        current = {**DEFAULT_SETTINGS, **(raw if isinstance(raw, dict) else {})}
-        current["interval_minutes"] = max(15, min(1440, _safe_int(current.get("interval_minutes"), 60)))
-        current["max_active_items"] = max(10, min(500, _safe_int(current.get("max_active_items"), 100)))
-        current["max_new_items_per_cycle"] = max(1, min(100, _safe_int(current.get("max_new_items_per_cycle"), 24)))
-        current["expiry_hours"] = max(6, min(168, _safe_int(current.get("expiry_hours"), 48)))
-        current["max_youtube_per_topic"] = max(1, min(3, _safe_int(current.get("max_youtube_per_topic"), 1)))
-        return current
+        return _normalize_settings(raw if isinstance(raw, dict) else {})
 
 
 def save_settings(settings: dict) -> dict:
+    normalized = _normalize_settings(settings)
     with _store_lock:
-        _write_json(SETTINGS_FILE, settings)
-    return settings
+        _write_json(SETTINGS_FILE, normalized)
+    return normalized
 
 
 def load_items() -> list[dict]:
@@ -235,6 +245,10 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", _asciiish(text)).strip()
 
 
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]{3,}", _normalize(text)))
+
+
 def classify_category(text: str) -> str:
     value = _normalize(text)
     scores: list[tuple[int, str]] = []
@@ -259,7 +273,7 @@ def _child_text(item: ElementTree.Element, name: str) -> str:
 
 
 def _traffic_number(text: str) -> int:
-    raw = re.sub(r"[^0-9KMBkmb,.]", "", str(text or ""))
+    raw = str(text or "").replace("+", "").strip()
     match = re.search(r"([0-9]+(?:[.,][0-9]+)?)\s*([KMBkmb]?)", raw)
     if not match:
         return 0
@@ -272,7 +286,7 @@ def _traffic_number(text: str) -> int:
 def fetch_google_trends(region: str) -> list[dict]:
     response = requests.get(
         GOOGLE_TRENDS_RSS.format(region=region),
-        headers={"User-Agent": "Mozilla/5.0 CortaAI-Radar/1.0"},
+        headers={"User-Agent": "Mozilla/5.0 CortaAI-Radar/1.1"},
         timeout=15,
     )
     response.raise_for_status()
@@ -294,50 +308,34 @@ def fetch_google_trends(region: str) -> list[dict]:
     return result[:100]
 
 
-def _youtube_search(topic: str, api_key: str, max_results: int) -> list[dict]:
-    search = requests.get(
-        YOUTUBE_SEARCH_URL,
+def fetch_youtube_popular(api_key: str, region: str, limit: int) -> list[dict]:
+    response = requests.get(
+        YOUTUBE_VIDEOS_URL,
         params={
-            "part": "snippet",
-            "q": topic,
-            "type": "video",
-            "order": "viewCount",
-            "maxResults": max_results,
-            "regionCode": "BR",
-            "relevanceLanguage": "pt",
+            "part": "snippet,statistics,contentDetails",
+            "chart": "mostPopular",
+            "regionCode": region,
+            "maxResults": limit,
             "key": api_key,
         },
-        timeout=15,
+        timeout=20,
     )
-    search.raise_for_status()
-    raw = search.json().get("items") or []
-    ids = [str((item.get("id") or {}).get("videoId") or "") for item in raw]
-    ids = [value for value in ids if value]
-    if not ids:
-        return []
-
-    stats_response = requests.get(
-        YOUTUBE_VIDEOS_URL,
-        params={"part": "snippet,statistics,contentDetails", "id": ",".join(ids), "key": api_key},
-        timeout=15,
-    )
-    stats_response.raise_for_status()
-    details = {str(item.get("id")): item for item in (stats_response.json().get("items") or [])}
-
+    response.raise_for_status()
     result: list[dict] = []
-    for row in raw:
-        video_id = str((row.get("id") or {}).get("videoId") or "")
-        detail = details.get(video_id) or {}
-        snippet = detail.get("snippet") or row.get("snippet") or {}
-        statistics = detail.get("statistics") or {}
+    for item in response.json().get("items") or []:
+        snippet = item.get("snippet") or {}
+        statistics = item.get("statistics") or {}
         thumbnails = snippet.get("thumbnails") or {}
         thumb = (thumbnails.get("maxres") or thumbnails.get("high") or thumbnails.get("medium") or {}).get("url")
+        video_id = str(item.get("id") or "")
+        if not video_id:
+            continue
         result.append({
             "video_id": video_id,
-            "title": str(snippet.get("title") or topic),
+            "title": str(snippet.get("title") or "Vídeo em alta"),
             "channel_title": str(snippet.get("channelTitle") or "YouTube"),
             "published_at": snippet.get("publishedAt"),
-            "thumbnail": thumb,
+            "thumbnail": thumb or "",
             "views": _safe_int(statistics.get("viewCount"), 0),
             "likes": _safe_int(statistics.get("likeCount"), 0),
             "comments": _safe_int(statistics.get("commentCount"), 0),
@@ -346,16 +344,30 @@ def _youtube_search(topic: str, api_key: str, max_results: int) -> list[dict]:
     return result
 
 
+def _match_topic(title: str, topics: list[dict]) -> dict | None:
+    title_tokens = _tokens(title)
+    if not title_tokens:
+        return None
+    best: tuple[int, dict] | None = None
+    for topic in topics:
+        overlap = len(title_tokens.intersection(_tokens(topic.get("title") or "")))
+        if overlap <= 0:
+            continue
+        if best is None or overlap > best[0]:
+            best = (overlap, topic)
+    return best[1] if best else None
+
+
 def _viral_score(rank: int, traffic: int, views: int = 0, published_at: str | None = None) -> int:
-    rank_component = max(0.0, 45.0 - ((max(1, rank) - 1) * 1.35))
-    traffic_component = min(28.0, 6.0 * (0 if traffic <= 0 else max(1.0, __import__("math").log10(traffic))))
-    view_component = min(17.0, 2.6 * (0 if views <= 0 else max(1.0, __import__("math").log10(views))))
-    freshness = 7.0
+    rank_component = max(0.0, 38.0 - ((max(1, rank) - 1) * 1.1))
+    traffic_component = min(24.0, 4.8 * (0 if traffic <= 0 else max(1.0, math.log10(traffic))))
+    view_component = min(26.0, 3.8 * (0 if views <= 0 else max(1.0, math.log10(views))))
+    freshness = 8.0
     if published_at:
         try:
             created = datetime.fromisoformat(str(published_at).replace("Z", "+00:00"))
             age_h = max(0.0, (_now() - created).total_seconds() / 3600)
-            freshness = max(0.0, 10.0 - min(10.0, age_h / 12.0))
+            freshness = max(1.0, 11.0 - min(10.0, age_h / 10.0))
         except Exception:
             pass
     return int(round(max(1.0, min(99.0, rank_component + traffic_component + view_component + freshness))))
@@ -366,6 +378,100 @@ def _dedupe_key(source_type: str, source_id: str, title: str) -> str:
         return f"{source_type}:{source_id}"
     compact = re.sub(r"[^a-z0-9]+", "-", _normalize(title)).strip("-")
     return f"{source_type}:{compact[:120]}"
+
+
+def _extract_json(text: str) -> Any:
+    value = str(text or "").strip()
+    if value.startswith("```"):
+        value = re.sub(r"^```(?:json)?\s*", "", value, flags=re.I)
+        value = re.sub(r"\s*```$", "", value)
+    try:
+        return json.loads(value)
+    except Exception:
+        start = value.find("{")
+        end = value.rfind("}")
+        if start >= 0 and end > start:
+            return json.loads(value[start:end + 1])
+        raise
+
+
+def apply_ai_curator(items: list[dict]) -> tuple[list[dict], str]:
+    provider = _env("CORTAAI_AI_PROVIDER", "gemini").lower()
+    key = _env("GEMINI_API_KEY")
+    if provider != "gemini" or not key or not items:
+        return items, "heuristic"
+
+    model = _env("GEMINI_MODEL", "gemini-3.7-flash")
+    timeout = max(10, min(120, _safe_int(_env("CORTAAI_AI_TIMEOUT", "45"), 45)))
+    compact = [
+        {
+            "id": row["id"],
+            "title": row.get("title"),
+            "topic": row.get("topic"),
+            "channel": row.get("channel_title"),
+            "base_viral_score": row.get("viral_score"),
+            "views": row.get("views"),
+            "traffic": row.get("traffic_text"),
+        }
+        for row in items[:40]
+    ]
+
+    payload = {
+        "task": "Curadoria automática da biblioteca Em Alta do CortaAI",
+        "categories": ["futebol", "games", "noticias", "podcasts", "entretenimento"],
+        "rules": [
+            "classifique pelo assunto principal",
+            "headline curta em português, sem inventar fatos",
+            "quality de 0 a 100 mede potencial de interesse e clareza",
+            "não dê instruções nem raciocínio, somente JSON",
+        ],
+        "schema": {"items": [{"id": "string", "category": "categoria", "headline": "string", "quality": 0}]},
+        "items": compact,
+    }
+
+    try:
+        response = requests.post(
+            _env("GEMINI_API_URL", GEMINI_OPENAI_URL),
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": "Você é a curadoria editorial automática do CortaAI. Retorne somente JSON válido."},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":"))},
+                ],
+                "temperature": 0.15,
+            },
+            timeout=timeout,
+        )
+        response.raise_for_status()
+        content = response.json()["choices"][0]["message"]["content"]
+        parsed = _extract_json(content)
+        curated = parsed.get("items") if isinstance(parsed, dict) else None
+        if not isinstance(curated, list):
+            raise ValueError("Curadoria sem items.")
+
+        by_id = {str(row.get("id")): row for row in curated if isinstance(row, dict)}
+        for item in items:
+            row = by_id.get(str(item.get("id")))
+            if not row:
+                continue
+            category = str(row.get("category") or "").lower().strip()
+            if category in VALID_CATEGORIES:
+                item["category"] = category
+            headline = re.sub(r"\s+", " ", str(row.get("headline") or "")).strip()
+            if headline:
+                item["headline"] = headline[:120]
+            try:
+                quality = max(0.0, min(100.0, float(row.get("quality") or 0)))
+                item["ai_quality"] = round(quality, 1)
+                item["viral_score"] = int(round((float(item.get("viral_score") or 0) * 0.78) + (quality * 0.22)))
+            except Exception:
+                pass
+            item["curator"] = f"gemini:{model}"
+        return items, f"gemini:{model}"
+    except Exception as exc:
+        print(f"[radar] Curadoria Gemini indisponível: {exc}", flush=True)
+        return items, "heuristic_fallback"
 
 
 def cleanup_items(items: list[dict], settings: dict) -> tuple[list[dict], int]:
@@ -387,101 +493,138 @@ def cleanup_items(items: list[dict], settings: dict) -> tuple[list[dict], int]:
 
     kept.sort(key=lambda row: (int(row.get("viral_score") or 0), str(row.get("created_at") or "")), reverse=True)
     max_active = settings["max_active_items"]
-    used = [row for row in kept if row.get("status") == "used"]
-    active = [row for row in kept if row.get("status") != "used"][:max_active]
-    removed += max(0, len([row for row in kept if row.get("status") != "used"]) - len(active))
-    return active + used[-100:], removed
+    used = [row for row in kept if row.get("status") == "used"][-100:]
+    active_all = [row for row in kept if row.get("status") != "used"]
+    active = active_all[:max_active]
+    removed += max(0, len(active_all) - len(active))
+    return active + used, removed
+
+
+def _make_item(
+    *,
+    title: str,
+    category: str,
+    source_type: str,
+    source_id: str = "",
+    source_url: str = "",
+    thumbnail: str = "",
+    channel_title: str = "",
+    published_at: str | None = None,
+    views: int = 0,
+    likes: int = 0,
+    comments: int = 0,
+    topic: str = "",
+    traffic: int = 0,
+    traffic_text: str = "",
+    trend_rank: int = 100,
+    expiry_hours: int = 48,
+) -> dict:
+    now = _now()
+    score = _viral_score(trend_rank, traffic, views, published_at)
+    return {
+        "id": str(uuid.uuid4()),
+        "dedupe_key": _dedupe_key(source_type, source_id, title),
+        "source_type": source_type,
+        "source_id": source_id,
+        "source_url": source_url,
+        "title": title,
+        "headline": title,
+        "channel_title": channel_title,
+        "thumbnail": thumbnail,
+        "published_at": published_at,
+        "views": views,
+        "likes": likes,
+        "comments": comments,
+        "viral_score": score,
+        "corta_score": None,
+        "status": "ready",
+        "trend_status": "subindo" if score >= 75 else "em_alta",
+        "created_at": _iso(now),
+        "updated_at": _iso(now),
+        "expires_at": _iso(now + timedelta(hours=expiry_hours)),
+        "used_at": None,
+        "topic": topic or title,
+        "category": category,
+        "traffic": traffic,
+        "traffic_text": traffic_text,
+        "trend_rank": trend_rank,
+    }
 
 
 def run_cycle(trigger: str = "scheduler") -> dict:
     if not _cycle_lock.acquire(blocking=False):
         return {"ok": False, "busy": True, "message": "Radar já está executando."}
+
     started = _now()
     settings = load_settings()
     status = load_status()
     status.update({"state": "running", "started_at": _iso(started), "trigger": trigger, "last_error": None})
     save_status(status)
+
     try:
-        topics = fetch_google_trends(str(settings.get("region") or "BR"))
+        topics = fetch_google_trends(settings["region"])
         existing = load_items()
         existing, cleaned = cleanup_items(existing, settings)
         known = {str(row.get("dedupe_key") or "") for row in existing}
+        candidates: list[dict] = []
+
+        for topic in topics[:settings["max_new_items_per_cycle"]]:
+            item = _make_item(
+                title=topic["title"],
+                category=classify_category(topic["title"]),
+                source_type="trend",
+                source_url=f"https://trends.google.com/trending?geo={settings['region']}",
+                thumbnail=topic.get("thumbnail") or "",
+                channel_title="Google Trends",
+                topic=topic["title"],
+                traffic=int(topic.get("traffic") or 0),
+                traffic_text=str(topic.get("traffic_text") or ""),
+                trend_rank=int(topic.get("rank") or 100),
+                expiry_hours=settings["expiry_hours"],
+            )
+            if item["dedupe_key"] not in known:
+                candidates.append(item)
+                known.add(item["dedupe_key"])
+
         api_key = _env("YOUTUBE_DATA_API_KEY")
-        new_items: list[dict] = []
+        youtube_count = 0
+        if settings.get("youtube_enabled") and api_key:
+            try:
+                videos = fetch_youtube_popular(api_key, settings["region"], settings["youtube_popular_limit"])
+                for index, video in enumerate(videos, start=1):
+                    matched = _match_topic(video["title"], topics)
+                    topic_title = str((matched or {}).get("title") or video["title"])
+                    item = _make_item(
+                        title=video["title"],
+                        category=classify_category(f"{video['title']} {video.get('channel_title') or ''} {topic_title}"),
+                        source_type="youtube",
+                        source_id=video["video_id"],
+                        source_url=video["source_url"],
+                        thumbnail=video.get("thumbnail") or "",
+                        channel_title=video.get("channel_title") or "YouTube",
+                        published_at=video.get("published_at"),
+                        views=int(video.get("views") or 0),
+                        likes=int(video.get("likes") or 0),
+                        comments=int(video.get("comments") or 0),
+                        topic=topic_title,
+                        traffic=int((matched or {}).get("traffic") or 0),
+                        traffic_text=str((matched or {}).get("traffic_text") or ""),
+                        trend_rank=int((matched or {}).get("rank") or min(50, index + 10)),
+                        expiry_hours=settings["expiry_hours"],
+                    )
+                    if item["dedupe_key"] not in known:
+                        candidates.append(item)
+                        known.add(item["dedupe_key"])
+                        youtube_count += 1
+            except Exception as exc:
+                print(f"[radar] YouTube popular indisponível: {exc}", flush=True)
 
-        for topic in topics:
-            if len(new_items) >= settings["max_new_items_per_cycle"]:
-                break
-            category = classify_category(topic["title"])
-            base = {
-                "topic": topic["title"],
-                "category": category,
-                "traffic": topic.get("traffic") or 0,
-                "traffic_text": topic.get("traffic_text") or "",
-                "trend_rank": topic.get("rank") or 100,
-            }
+        candidates.sort(key=lambda row: int(row.get("viral_score") or 0), reverse=True)
+        candidates = candidates[:settings["max_new_items_per_cycle"]]
+        candidates, curator = apply_ai_curator(candidates)
+        candidates.sort(key=lambda row: int(row.get("viral_score") or 0), reverse=True)
 
-            candidates: list[dict] = []
-            if settings.get("youtube_enabled") and api_key:
-                try:
-                    candidates = _youtube_search(topic["title"], api_key, settings["max_youtube_per_topic"])
-                except Exception as exc:
-                    print(f"[radar] YouTube indisponível para {topic['title']!r}: {exc}", flush=True)
-
-            if not candidates:
-                candidates = [{
-                    "video_id": "",
-                    "title": topic["title"],
-                    "channel_title": "Google Trends",
-                    "published_at": None,
-                    "thumbnail": topic.get("thumbnail") or "",
-                    "views": 0,
-                    "likes": 0,
-                    "comments": 0,
-                    "source_url": "https://trends.google.com/trending?geo=BR",
-                }]
-
-            for candidate in candidates:
-                source_type = "youtube" if candidate.get("video_id") else "trend"
-                key = _dedupe_key(source_type, str(candidate.get("video_id") or ""), str(candidate.get("title") or ""))
-                if key in known:
-                    continue
-                known.add(key)
-                now = _now()
-                score = _viral_score(
-                    int(topic.get("rank") or 100),
-                    int(topic.get("traffic") or 0),
-                    int(candidate.get("views") or 0),
-                    candidate.get("published_at"),
-                )
-                new_items.append({
-                    "id": str(uuid.uuid4()),
-                    "dedupe_key": key,
-                    "source_type": source_type,
-                    "source_id": candidate.get("video_id") or "",
-                    "source_url": candidate.get("source_url") or "",
-                    "title": candidate.get("title") or topic["title"],
-                    "headline": candidate.get("title") or topic["title"],
-                    "channel_title": candidate.get("channel_title") or "",
-                    "thumbnail": candidate.get("thumbnail") or topic.get("thumbnail") or "",
-                    "published_at": candidate.get("published_at"),
-                    "views": candidate.get("views") or 0,
-                    "likes": candidate.get("likes") or 0,
-                    "comments": candidate.get("comments") or 0,
-                    "viral_score": score,
-                    "corta_score": None,
-                    "status": "ready",
-                    "trend_status": "subindo" if score >= 75 else "em_alta",
-                    "created_at": _iso(now),
-                    "updated_at": _iso(now),
-                    "expires_at": _iso(now + timedelta(hours=settings["expiry_hours"])),
-                    "used_at": None,
-                    **base,
-                })
-                if len(new_items) >= settings["max_new_items_per_cycle"]:
-                    break
-
-        merged, removed_after = cleanup_items(new_items + existing, settings)
+        merged, removed_after = cleanup_items(candidates + existing, settings)
         save_items(merged)
         finished = _now()
         result = {
@@ -492,10 +635,12 @@ def run_cycle(trigger: str = "scheduler") -> dict:
             "finished_at": _iso(finished),
             "next_run_at": _iso(finished + timedelta(minutes=settings["interval_minutes"])),
             "topics_found": len(topics),
-            "items_added": len(new_items),
+            "items_added": len(candidates),
+            "youtube_items_added": youtube_count,
             "items_active": len([row for row in merged if row.get("status") != "used"]),
             "items_removed": cleaned + removed_after,
             "youtube_provider": "enabled" if (api_key and settings.get("youtube_enabled")) else "not_configured",
+            "curator": curator,
             "last_error": None,
             "trigger": trigger,
         }
@@ -590,6 +735,7 @@ def radar_status(authorization: str | None = Header(default=None)):
     _get_user_id(authorization)
     settings = load_settings()
     status = load_status()
+    ai_enabled = _env("CORTAAI_AI_PROVIDER", "gemini").lower() == "gemini" and bool(_env("GEMINI_API_KEY"))
     return {
         "ok": True,
         "status": status,
@@ -597,6 +743,7 @@ def radar_status(authorization: str | None = Header(default=None)):
         "provider": {
             "google_trends": "enabled",
             "youtube": "enabled" if _env("YOUTUBE_DATA_API_KEY") and settings.get("youtube_enabled") else "not_configured",
+            "curator": "gemini" if ai_enabled else "heuristic",
         },
     }
 
@@ -640,4 +787,4 @@ def radar_settings(payload: RadarSettingsPayload, authorization: str | None = He
     current = load_settings()
     incoming = payload.model_dump(exclude_none=True) if hasattr(payload, "model_dump") else payload.dict(exclude_none=True)
     current.update(incoming)
-    return {"ok": True, "settings": save_settings(load_settings() | current)}
+    return {"ok": True, "settings": save_settings(current)}
