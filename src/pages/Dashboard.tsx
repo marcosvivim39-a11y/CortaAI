@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 import {
   CheckCircle2,
   Clock3,
-  Infinity as InfinityIcon,
   LoaderCircle,
+  MoreHorizontal,
   Plus,
   Scissors,
   Sparkles,
@@ -38,11 +38,18 @@ function projectBusy(status: string) {
 function projectResult(status: string) {
   if (status === 'completed') return 'Cortes disponíveis'
   if (status === 'failed') return 'Revisar erro'
-  return 'Processando'
+  return '—'
+}
+
+function projectDetail(project: ProjectRow) {
+  const status = String(project.status || '')
+  if (status === 'completed') return 'Vídeo analisado • cortes prontos'
+  if (status === 'failed') return 'Processamento interrompido'
+  return 'Vídeo em processamento pelo CortaAI'
 }
 
 export default function Dashboard() {
-  const { profile, user, creditsUnlimited } = useAuth()
+  const { profile, user } = useAuth()
   const [projects, setProjects] = useState<ProjectRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -50,9 +57,6 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectRow | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const firstName = profile?.full_name?.split(' ')[0] || user?.email?.split('@')[0] || 'Criador'
-  const planLabel = profile?.role === 'owner' || profile?.role === 'admin'
-    ? 'Administrador'
-    : (profile?.plan === 'free' || !profile?.plan ? 'Grátis' : profile.plan)
 
   useEffect(() => {
     let stopped = false
@@ -86,89 +90,87 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="page">
-      <section className="dashboard-premium-head">
+    <div className="page lovable-dashboard">
+      <section className="lovable-page-heading">
         <div>
           <span className="premium-eyebrow"><Sparkles size={14}/> Seu espaço de criação</span>
           <h1>Projetos recentes</h1>
           <p>Olá, {firstName}. Seus vídeos, do conteúdo longo ao corte pronto.</p>
         </div>
-        <Link to="/projects/new" className="btn-primary"><Plus size={17}/> Novo projeto</Link>
+        <Link to="/projects/new" className="btn-primary lovable-new-project"><Plus size={18}/> Novo projeto</Link>
       </section>
-
-      <div className="account-summary">
-        <div><span>Plano</span><strong>{planLabel}</strong></div>
-        <div>
-          <span>Créditos</span>
-          <strong className="credits-value">
-            {creditsUnlimited ? <><InfinityIcon size={20}/> Ilimitados</> : (profile?.credits_balance ?? 0)}
-          </strong>
-        </div>
-        <div><span>Status</span><strong>{profile?.is_active === false ? 'Bloqueado' : 'Ativo'}</strong></div>
-      </div>
 
       {error && <div className="form-error">{error}</div>}
       {success && <div className="form-success">{success}</div>}
-      {loading && <div className="panel"><p>Carregando projetos...</p></div>}
+      {loading && <div className="lovable-loading-card"><LoaderCircle className="spin" size={18}/> Carregando projetos...</div>}
 
       {!loading && !projects.length && !error && (
-        <div className="panel empty-state">
-          <div className="premium-project-icon"><Scissors size={20}/></div>
+        <section className="lovable-empty-card">
+          <span className="lovable-empty-icon"><Scissors size={24}/></span>
           <h2>Seu primeiro projeto começa aqui.</h2>
-          <p className="muted">Envie um vídeo e deixe o CortaAI encontrar os melhores momentos.</p>
+          <p>Envie um vídeo e deixe o CortaAI encontrar os melhores momentos.</p>
           <Link to="/projects/new" className="btn-primary"><Plus size={17}/> Criar projeto</Link>
-        </div>
+        </section>
       )}
 
       {!loading && projects.length > 0 && (
-        <section className="premium-project-list" aria-label="Lista de projetos recentes">
-          <div className="premium-project-table-head">
-            <span>Projeto</span><span>Status</span><span>Resultado</span><span>Atualizado</span><span>Ações</span>
+        <section className="lovable-project-table" aria-label="Lista de projetos recentes">
+          <div className="lovable-project-table-head">
+            <span>Projeto</span>
+            <span>Status</span>
+            <span>Resultado</span>
+            <span>Atualizado</span>
+            <span />
           </div>
 
-          {projects.map(project => {
-            const target = project.status === 'completed'
-              ? `/projects/${project.id}/results`
-              : `/projects/${project.id}/processing`
-            const busy = projectBusy(project.status)
+          <div className="lovable-project-table-body">
+            {projects.map(project => {
+              const target = project.status === 'completed'
+                ? `/projects/${project.id}/results`
+                : `/projects/${project.id}/processing`
+              const busy = projectBusy(project.status)
 
-            return (
-              <article className="premium-project-row" key={project.id}>
-                <div className="premium-project-main">
-                  <span className="premium-project-icon"><Scissors size={18}/></span>
-                  <div>
-                    <h3>{project.name}</h3>
-                    <p>CortaAI • projeto de vídeo</p>
+              return (
+                <article className="lovable-project-row" key={project.id}>
+                  <div className="lovable-project-main">
+                    <span className="lovable-project-icon"><Scissors size={20}/></span>
+                    <div>
+                      <h2>{project.name}</h2>
+                      <p>{projectDetail(project)}</p>
+                    </div>
                   </div>
-                </div>
 
-                <span className={`premium-project-status ${busy ? 'busy' : ''}`}>
-                  {busy ? <Clock3 size={13}/> : <CheckCircle2 size={13}/>}
-                  {statusLabel(project.status)}
-                </span>
+                  <div>
+                    <span className={busy ? 'lovable-status lovable-status-processing' : 'lovable-status lovable-status-ready'}>
+                      {busy ? <Clock3 size={12}/> : <CheckCircle2 size={12}/>}
+                      {statusLabel(project.status)}
+                    </span>
+                  </div>
 
-                <span className="muted">{projectResult(project.status)}</span>
-                <span className="muted">{new Date(project.updated_at || project.created_at).toLocaleString('pt-BR')}</span>
+                  <strong className="lovable-result">{projectResult(project.status)}</strong>
+                  <span className="lovable-date">{new Date(project.updated_at || project.created_at).toLocaleString('pt-BR')}</span>
 
-                <div className="premium-project-row-actions">
-                  <Link className="premium-project-open" to={target}>Abrir →</Link>
-                  <button
-                    type="button"
-                    className="premium-project-delete"
-                    disabled={busy || deletingId === project.id}
-                    title={busy ? 'Aguarde o processamento terminar para excluir.' : 'Excluir projeto e liberar espaço'}
-                    onClick={() => {
-                      setError('')
-                      setSuccess('')
-                      setDeleteTarget(project)
-                    }}
-                  >
-                    {deletingId === project.id ? <LoaderCircle className="spin" size={14}/> : <Trash2 size={14}/>}
-                  </button>
-                </div>
-              </article>
-            )
-          })}
+                  <div className="lovable-row-actions">
+                    <Link to={target} className="lovable-open-project">Abrir</Link>
+                    <button
+                      type="button"
+                      className="lovable-more"
+                      title={busy ? 'Projeto em processamento' : 'Excluir projeto'}
+                      disabled={busy || deletingId === project.id}
+                      onClick={() => {
+                        if (busy) return
+                        setError('')
+                        setSuccess('')
+                        setDeleteTarget(project)
+                      }}
+                    >
+                      {deletingId === project.id ? <LoaderCircle className="spin" size={16}/> : <MoreHorizontal size={19}/>}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
         </section>
       )}
 
