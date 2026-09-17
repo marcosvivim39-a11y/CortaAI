@@ -1,15 +1,26 @@
 $ErrorActionPreference = "Stop"
 
-$ProjectDir = "D:\CortaAI\projeto"
+$ProjectDir = $PSScriptRoot
 $WorkerDir = Join-Path $ProjectDir "worker"
-$Python = Join-Path $WorkerDir ".venv\Scripts\python.exe"
+$PrimaryPython = Join-Path $WorkerDir ".venv\Scripts\python.exe"
+$FallbackPython = "D:\CortaAI\projeto\worker\.venv\Scripts\python.exe"
 
 if (-not (Test-Path $ProjectDir)) { throw "Projeto não encontrado: $ProjectDir" }
-if (-not (Test-Path $Python)) { throw "Python do worker não encontrado: $Python" }
+
+if (Test-Path $PrimaryPython) {
+    $Python = $PrimaryPython
+} elseif (Test-Path $FallbackPython) {
+    $Python = $FallbackPython
+    Write-Host "[INFO] Usando ambiente Python existente do CortaAI principal." -ForegroundColor Yellow
+} else {
+    throw "Python do worker não encontrado. Esperado em $PrimaryPython ou $FallbackPython"
+}
+
 if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) { throw "FFmpeg não está disponível no PATH." }
 
 Write-Host "==============================================" -ForegroundColor Magenta
 Write-Host " CortaAI - iniciando serviços" -ForegroundColor Magenta
+Write-Host " Projeto: $ProjectDir" -ForegroundColor DarkGray
 Write-Host "==============================================" -ForegroundColor Magenta
 
 Write-Host "[1/4] API local + Timeline + Editor + Agendador..." -ForegroundColor Cyan
@@ -52,7 +63,8 @@ $WatchdogScript = Join-Path $WorkerDir "engine_watchdog.ps1"
 $ExistingWatchdog = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
     Where-Object {
         $_.Name -match '^powershell\.exe$' -and
-        $_.CommandLine -match '(?i)engine_watchdog\.ps1'
+        $_.CommandLine -match '(?i)engine_watchdog\.ps1' -and
+        $_.CommandLine -match [regex]::Escape($WorkerDir)
     } |
     Select-Object -First 1
 
