@@ -97,7 +97,10 @@ export async function getRadarItems(category = 'todos', sort = 'hot') {
   const data = await api<{ ok: boolean; items: RadarItem[]; total: number }>(
     `/radar/items?category=${encodeURIComponent(category)}&sort=${encodeURIComponent(sort)}&limit=120`,
   )
-  return data.items || []
+
+  // "Em Alta" é uma biblioteca de vídeos do YouTube.
+  // Google Trends continua sendo usado somente como sinal de tendência/ranking.
+  return (data.items || []).filter(item => item.source_type === 'youtube')
 }
 
 export async function getRadarStatus() {
