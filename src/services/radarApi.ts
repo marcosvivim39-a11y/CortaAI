@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase'
 
-const RADAR_API_BASE = (import.meta.env.VITE_CORTAAI_RADAR_API_URL || 'http://127.0.0.1:8001').replace(/\/+$/, '')
+const RADAR_API_BASE = (import.meta.env.VITE_CORTAAI_RADAR_API_URL || '/cortaai-radar').replace(/\/+$/, '')
 
 async function authToken() {
   const { data } = await supabase.auth.getSession()
