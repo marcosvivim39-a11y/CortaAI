@@ -77,6 +77,7 @@ DEFAULT_SETTINGS = {
 
 GOOGLE_TRENDS_RSS = "https://trends.google.com/trending/rss?geo={region}"
 YOUTUBE_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
+YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 CATEGORY_RULES = {
@@ -343,6 +344,137 @@ def fetch_youtube_popular(api_key: str, region: str, limit: int) -> list[dict]:
         })
     return result
 
+
+
+def fetch_youtube_search(
+    api_key: str,
+    query: str,
+    region: str,
+    limit: int = 18,
+    expiry_hours: int = 48,
+) -> list[dict]:
+    query = re.sub(r"\s+", " ", str(query or "")).strip()
+
+    if len(query) < 2:
+        return []
+
+    limit = max(1, min(25, int(limit or 18)))
+
+    search_response = requests.get(
+        YOUTUBE_SEARCH_URL,
+        params={
+            "part": "snippet",
+            "q": query,
+            "type": "video",
+            "order": "relevance",
+            "regionCode": region,
+            "relevanceLanguage": "pt",
+            "safeSearch": "moderate",
+            "maxResults": limit,
+            "key": api_key,
+        },
+        timeout=25,
+    )
+    search_response.raise_for_status()
+
+    search_rows = search_response.json().get("items") or []
+
+    ids = []
+    for row in search_rows:
+        video_id = str((row.get("id") or {}).get("videoId") or "").strip()
+        if video_id and video_id not in ids:
+            ids.append(video_id)
+
+    if not ids:
+        return []
+
+    details_response = requests.get(
+        YOUTUBE_VIDEOS_URL,
+        params={
+            "part": "snippet,statistics,contentDetails",
+            "id": ",".join(ids),
+            "key": api_key,
+        },
+        timeout=25,
+    )
+    details_response.raise_for_status()
+
+    details = {
+        str(row.get("id") or ""): row
+        for row in (details_response.json().get("items") or [])
+    }
+
+    normalized_query = _normalize(query)
+
+    podcast_search = any(
+        term in normalized_query
+        for term in (
+            "podcast",
+            "podpah",
+            "flow",
+            "inteligencia ltda",
+            "cast",
+            "entrevista",
+        )
+    )
+
+    result = []
+
+    for rank, video_id in enumerate(ids, start=1):
+        row = details.get(video_id)
+        if not row:
+            continue
+
+        snippet = row.get("snippet") or {}
+        stats = row.get("statistics") or {}
+        thumbs = snippet.get("thumbnails") or {}
+
+        thumbnail = (
+            (thumbs.get("maxres") or {}).get("url")
+            or (thumbs.get("high") or {}).get("url")
+            or (thumbs.get("medium") or {}).get("url")
+            or ""
+        )
+
+        title = str(snippet.get("title") or "V?deo")
+        channel = str(snippet.get("channelTitle") or "YouTube")
+
+        category = (
+            "podcasts"
+            if podcast_search
+            else classify_category(f"{query} {title} {channel}")
+        )
+
+        item = _make_item(
+            title=title,
+            category=category,
+            source_type="youtube",
+            source_id=video_id,
+            source_url=f"https://www.youtube.com/watch?v={video_id}",
+            thumbnail=thumbnail,
+            channel_title=channel,
+            published_at=snippet.get("publishedAt"),
+            views=_safe_int(stats.get("viewCount"), 0),
+            likes=_safe_int(stats.get("likeCount"), 0),
+            comments=_safe_int(stats.get("commentCount"), 0),
+            topic=query,
+            traffic=0,
+            traffic_text="Busca direta",
+            trend_rank=rank,
+            expiry_hours=expiry_hours,
+        )
+
+        result.append(item)
+
+    result.sort(
+        key=lambda row: (
+            int(row.get("viral_score") or 0),
+            int(row.get("views") or 0),
+        ),
+        reverse=True,
+    )
+
+    return result
 
 def _match_topic(title: str, topics: list[dict]) -> dict | None:
     title_tokens = _tokens(title)
@@ -704,6 +836,107 @@ def _shutdown() -> None:
 def health():
     return {"ok": True, "service": "cortaai-radar", "time": _iso()}
 
+
+
+@app.get("/radar/search")
+def radar_search(
+    q: str = Query(..., min_length=2, max_length=120),
+    limit: int = Query(default=18, ge=1, le=25),
+    authorization: str | None = Header(default=None),
+):
+    _get_user_id(authorization)
+
+    settings = load_settings()
+
+    api_key = _env("YOUTUBE_DATA_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=503,
+            detail="YOUTUBE_DATA_API_KEY nao configurada no Radar.",
+        )
+
+    if not settings.get("youtube_enabled"):
+        raise HTTPException(
+            status_code=503,
+            detail="Busca do YouTube esta desativada nas configuracoes do Radar.",
+        )
+
+    try:
+        found = fetch_youtube_search(
+            api_key=api_key,
+            query=q,
+            region=settings["region"],
+            limit=limit,
+            expiry_hours=settings["expiry_hours"],
+        )
+    except requests.HTTPError as exc:
+        detail = str(exc)
+
+        response = getattr(exc, "response", None)
+
+        if response is not None:
+            try:
+                payload = response.json()
+                detail = str(
+                    (payload.get("error") or {}).get("message")
+                    or response.text
+                    or exc
+                )
+            except Exception:
+                detail = str(response.text or exc)
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"Busca do YouTube falhou: {detail[:400]}",
+        )
+    except requests.RequestException as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Falha de rede ao pesquisar no YouTube: {exc}",
+        )
+
+    existing = load_items()
+
+    found_keys = {
+        str(row.get("dedupe_key") or "")
+        for row in found
+    }
+
+    active_existing = [
+        row
+        for row in existing
+        if row.get("status") != "used"
+        and str(row.get("dedupe_key") or "") not in found_keys
+    ]
+
+    used_existing = [
+        row
+        for row in existing
+        if row.get("status") == "used"
+        and str(row.get("dedupe_key") or "") not in found_keys
+    ]
+
+    # Resultados pesquisados ficam no inicio e sao persistidos,
+    # permitindo Visualizar / Importar e achar cortes normalmente.
+    active_limit = max(
+        settings["max_active_items"],
+        len(found),
+    )
+
+    merged = (
+        (found + active_existing)[:active_limit]
+        + used_existing[-100:]
+    )
+
+    save_items(merged)
+
+    return {
+        "ok": True,
+        "query": q,
+        "items": found,
+        "total": len(found),
+    }
 
 @app.get("/radar/items")
 def radar_items(

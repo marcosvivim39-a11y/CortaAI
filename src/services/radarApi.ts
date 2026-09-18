@@ -107,6 +107,23 @@ export async function getRadarStatus() {
   return api<RadarStatusPayload>('/radar/status')
 }
 
+
+export async function searchRadarYoutube(query: string, limit = 18) {
+  const params = new URLSearchParams({
+    q: query.trim(),
+    limit: String(limit),
+  })
+
+  const data = await api<{
+    ok: boolean
+    query: string
+    items: RadarItem[]
+    total: number
+  }>(`/radar/search?${params.toString()}`)
+
+  return data.items || []
+}
+
 export async function runRadarNow() {
   return api<any>('/radar/run', { method: 'POST' })
 }

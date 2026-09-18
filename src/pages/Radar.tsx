@@ -32,6 +32,7 @@ import {
   getRadarStatus,
   markRadarItemUsed,
   runRadarNow,
+  searchRadarYoutube,
   updateRadarSettings,
   type RadarItem,
   type RadarStatusPayload,
@@ -124,6 +125,7 @@ export default function Radar() {
   const [category, setCategory] = useState('todos')
   const [sort, setSort] = useState('hot')
   const [search, setSearch] = useState('')
+  const [searchedQuery, setSearchedQuery] = useState('')
   const [selected, setSelected] = useState<RadarItem | null>(null)
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
@@ -156,20 +158,43 @@ export default function Radar() {
     return () => window.clearInterval(timer)
   }, [load])
 
-  const visibleItems = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    if (!term) return items
-    return items.filter(item => {
-      const haystack = `${item.title} ${item.topic || ''} ${item.channel_title || ''} ${item.category}`.toLowerCase()
-      return haystack.includes(term)
-    })
-  }, [items, search])
+  const visibleItems = items
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { todos: items.length }
     for (const item of items) counts[item.category] = (counts[item.category] || 0) + 1
     return counts
   }, [items])
+
+  async function searchYoutube() {
+    const term = search.trim()
+
+    if (term.length < 2) {
+      setError('Digite pelo menos 2 caracteres para pesquisar.')
+      return
+    }
+
+    setWorking(true)
+    setError('')
+    setNotice(`Procurando "${term}" no YouTube...`)
+
+    try {
+      const result = await searchRadarYoutube(term, 18)
+      setItems(result)
+      setSearchedQuery(term)
+
+      if (result.length) {
+        setNotice(`${result.length} v?deo(s) encontrados para "${term}".`)
+      } else {
+        setNotice(`Nenhum v?deo encontrado para "${term}".`)
+      }
+    } catch (err: any) {
+      setError(err?.message || 'N?o foi poss?vel pesquisar no YouTube.')
+      setNotice('')
+    } finally {
+      setWorking(false)
+    }
+  }
 
   async function runNow() {
     setWorking(true)
@@ -290,7 +315,26 @@ export default function Radar() {
       <section className="radar-toolbar">
         <div className="radar-search">
           <Search size={17} />
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar assunto, canal ou categoria" />
+          <input
+            value={search}
+            onChange={event => setSearch(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void searchYoutube()
+              }
+            }}
+            placeholder="Ex.: Flow Podcast, Podpah, futebol, games..."
+          />
+          <button
+            type="button"
+            className="radar-search-button"
+            onClick={() => void searchYoutube()}
+            disabled={working || search.trim().length < 2}
+          >
+            {working ? <LoaderCircle size={14} className="spin" /> : <Search size={14} />}
+            Buscar
+          </button>
         </div>
         <div className="radar-sort">
           <SlidersHorizontal size={16} />
@@ -309,7 +353,11 @@ export default function Radar() {
         {categories.map(item => {
           const Icon = item.icon
           return (
-            <button key={item.key} className={category === item.key ? 'active' : ''} onClick={() => setCategory(item.key)}>
+            <button key={item.key} className={category === item.key ? 'active' : ''} onClick={() => {
+              setSearchedQuery('')
+              setSearch('')
+              setCategory(item.key)
+            }}>
               <span className="radar-category-icon"><Icon size={17} /></span>
               <span>{item.label}</span>
               <small>{item.key === 'todos' ? items.length : (categoryCounts[item.key] || '')}</small>
