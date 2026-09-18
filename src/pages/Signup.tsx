@@ -34,7 +34,7 @@ export default function Signup() {
     setBusy(false)
 
     if (error) {
-      setError('Não foi possível criar sua conta. Confira os dados e tente novamente.')
+      setError(error.message)
       return
     }
 
@@ -43,15 +43,18 @@ export default function Signup() {
       return
     }
 
-    setMessage('Conta criada. Confira seu e-mail para confirmar o cadastro.')
+    setMessage('Conta criada. Confira seu e-mail para confirmar o cadastro e liberar o acesso.')
   }
 
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={submit}>
-        <div className="brand center"><div className="brand-dot">C</div><span>CortaAI</span></div>
+        <div className="brand center auth-brand">
+          <div className="brand-dot">C</div>
+          <span>Corta<strong>AI</strong></span>
+        </div>
         <h1>Crie sua conta</h1>
-        <p>Comece seu primeiro projeto no CortaAI.</p>
+        <p>Comece seu primeiro projeto e transforme vídeos longos em cortes prontos para publicar.</p>
 
         <input
           placeholder="Seu nome"
@@ -81,10 +84,10 @@ export default function Signup() {
         {message && <div className="form-success">{message}</div>}
 
         <button className="btn-primary wide" disabled={busy}>
-          {busy ? 'Criando conta...' : 'Criar conta'}
+          {busy ? 'Criando...' : 'Criar conta'}
         </button>
 
-        <div className="auth-link">Já tem uma conta? <Link to="/login">Entrar</Link></div>
+        <div className="auth-link">Já tem conta? <Link to="/login">Entrar</Link></div>
       </form>
     </div>
   )

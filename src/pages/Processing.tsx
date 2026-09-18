@@ -7,36 +7,13 @@ import type { JobRow, ProjectRow } from '../types/project'
 const steps = [
   { key: 'queued', label: 'Na fila' },
   { key: 'preparing', label: 'Preparando vídeo' },
-  { key: 'transcribing', label: 'Transcrevendo' },
-  { key: 'analyzing', label: 'Analisando conteúdo' },
-  { key: 'rendering', label: 'Gerando cortes' },
+  { key: 'transcribing', label: 'Transcrevendo áudio' },
+  { key: 'analyzing', label: 'Analisando os melhores momentos' },
+  { key: 'rendering', label: 'Preparando cortes' },
   { key: 'completed', label: 'Finalizando' },
 ]
 
 const order = ['queued', 'preparing', 'transcribing', 'analyzing', 'rendering', 'completed']
-
-function currentStepText(job: JobRow | null) {
-  if (!job) return 'Aguardando o início do processamento.'
-
-  switch (job.status) {
-    case 'queued':
-      return 'Seu vídeo está aguardando na fila.'
-    case 'preparing':
-      return 'Preparando o trecho selecionado para análise.'
-    case 'transcribing':
-      return 'Transcrevendo o conteúdo do vídeo.'
-    case 'analyzing':
-      return 'Analisando contexto, ganchos, emoção e conclusão.'
-    case 'rendering':
-      return 'Gerando e finalizando seus cortes.'
-    case 'completed':
-      return 'Processamento concluído.'
-    case 'failed':
-      return 'Não foi possível concluir o processamento.'
-    default:
-      return 'Processando seu vídeo.'
-  }
-}
 
 export default function Processing() {
   const { id } = useParams()
@@ -68,8 +45,8 @@ export default function Processing() {
         setWorker(workerState)
         setError('')
         if (j?.status === 'completed') nav(`/projects/${id}/results`, { replace: true })
-      } catch {
-        if (!stopped) setError('Não foi possível consultar o processamento. Tente novamente em instantes.')
+      } catch (e) {
+        if (!stopped) setError('Não foi possível atualizar o processamento. Tente novamente em instantes.')
       }
     }
 
@@ -87,7 +64,7 @@ export default function Processing() {
   return (
     <div className="page narrow">
       <span className="muted">{project?.name || 'Processamento'}</span>
-      <h1>O CortaAI está trabalhando no seu vídeo</h1>
+      <h1>O CortaAI está analisando seu vídeo</h1>
 
       <div className="panel">
         <div className="big-progress">
@@ -110,21 +87,21 @@ export default function Processing() {
         </div>
 
         <p className="processing-current-step">
-          {currentStepText(job)}
+          {job?.current_step || 'Aguardando o mecanismo de processamento ficar disponível.'}
         </p>
 
         {job?.status === 'queued' && (
           <div className={`queue-note ${worker?.online ? 'worker-online' : 'worker-offline'}`}>
             {worker?.online
               ? worker.busy
-                ? 'O mecanismo de processamento está ocupado. Seu vídeo está na fila e começará automaticamente assim que houver disponibilidade.'
-                : 'O mecanismo de processamento está disponível. Seu vídeo será iniciado automaticamente.'
-              : 'O mecanismo de processamento está desconectado. Seu vídeo permanecerá seguro na fila e será retomado quando o serviço voltar.'}
+                ? 'O processamento está ocupado com outro vídeo. Seu projeto permanece na fila e começa automaticamente assim que houver capacidade.'
+                : 'Tudo pronto. A análise começará automaticamente.'
+              : 'O mecanismo de processamento está temporariamente indisponível. Seu projeto continua salvo na fila e será retomado quando o serviço voltar.'}
           </div>
         )}
 
         {job?.status === 'failed' && (
-          <div className="form-error">Não foi possível concluir este vídeo. Tente novamente.</div>
+          <div className="form-error">{job.error_message || 'Não foi possível concluir o processamento.'}</div>
         )}
 
         {error && <div className="form-error">{error}</div>}

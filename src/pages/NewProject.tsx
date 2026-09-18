@@ -72,7 +72,7 @@ export default function NewProject() {
   const [dragging, setDragging] = useState<'start' | 'end' | null>(null)
   const [playhead, setPlayhead] = useState(0)
 
-  const [clipsCount, setClipsCount] = useState(5)
+  const [clipsCount, setClipsCount] = useState(3)
   const [clipDuration, setClipDuration] = useState(45)
   const [format, setFormat] = useState('9:16')
   const [mode, setMode] = useState('best')
@@ -139,7 +139,7 @@ export default function NewProject() {
           }
           const onError = () => {
             cleanup()
-            reject(new Error('Não foi possível ler o vídeo local para montar a linha do tempo.'))
+            reject(new Error('Não foi possível ler o vídeo local para montar a timeline.'))
           }
           video.addEventListener('loadedmetadata', onReady, { once: true })
           video.addEventListener('error', onError, { once: true })
@@ -160,7 +160,7 @@ export default function NewProject() {
       canvas.width = 192
       canvas.height = 108
       const ctx = canvas.getContext('2d', { alpha: false })
-      if (!ctx) throw new Error('Não foi possível gerar a linha do tempo do vídeo.')
+      if (!ctx) throw new Error('Não foi possível preparar a prévia visual da timeline.')
 
       const frames: StoryboardFrame[] = []
 
@@ -171,7 +171,7 @@ export default function NewProject() {
         }
         const onError = () => {
           cleanup()
-          reject(new Error('Falha ao ler um quadro do vídeo local.'))
+          reject(new Error('Não foi possível carregar uma prévia deste ponto do vídeo.'))
         }
         const cleanup = () => {
           video.removeEventListener('seeked', onSeeked)
@@ -263,7 +263,7 @@ export default function NewProject() {
   }, [fileDuration, generateLocalStoryboard, previewUrl, source])
 
   async function prepareTimeline(video: VideoRow, knownDuration?: number) {
-    setStatus('Montando a linha do tempo visual...')
+    setStatus('Montando timeline visual...')
     const videoUrl = await getVideoPreviewUrl(video.id)
     setTimelineVideoUrl(videoUrl)
 
@@ -273,7 +273,7 @@ export default function NewProject() {
     setRangeStart(0)
     setRangeEnd(duration)
     setPlayhead(0)
-    setStatus('Linha do tempo pronta. Escolha exatamente o trecho que a IA deve analisar.')
+    setStatus('Timeline pronta. Escolha exatamente o trecho que a IA deve analisar.')
   }
 
   function resetTimeline() {
@@ -344,11 +344,11 @@ export default function NewProject() {
       const nextProjectName = (youtubeInfo.title || 'Vídeo do YouTube').slice(0, 80)
       const project = await createProject(nextProjectName)
 
-      setStatus('Preparando a importação do YouTube...')
+      setStatus('Preparando vídeo do YouTube...')
       const imported = await importYoutubeVideo(url, project.id, update => {
         const nextProgress = Math.max(0, Math.min(100, Math.round(update.progress || 0)))
         setYoutubeProgress(nextProgress)
-        setStatus(`Importando vídeo do YouTube... ${nextProgress}%`)
+        setStatus(update.message || `Preparando vídeo do YouTube... ${nextProgress}%`)
       })
 
       setYoutubeProgress(100)
@@ -423,13 +423,13 @@ export default function NewProject() {
     if (!uploadedProject || !uploadedVideo || busy) return
 
     if (selectedDuration < 8) {
-      setError('Selecione pelo menos 8 segundos na linha do tempo.')
+      setError('Selecione pelo menos 8 segundos na timeline.')
       return
     }
 
     setBusy(true)
     setError('')
-    setStatus('Adicionando à fila de processamento...')
+    setStatus('Preparando análise...')
 
     try {
       const settings: ProcessingSettings = {
@@ -451,7 +451,7 @@ export default function NewProject() {
 
       nav(`/projects/${uploadedProject.id}/processing`)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível iniciar os cortes.')
+      setError(e instanceof Error ? e.message : 'Não foi possível iniciar a análise.')
       setStatus('')
     } finally {
       setBusy(false)
@@ -685,15 +685,13 @@ export default function NewProject() {
             {youtubeImporting && (
               <div className="real-upload" style={{ marginTop: 16 }}>
                 <div className="upload-meta">
-                  <span>{status || 'Importando vídeo do YouTube...'}</span>
+                  <span>{status || 'Preparando vídeo do YouTube...'}</span>
                   <strong>{youtubeProgress}%</strong>
                 </div>
                 <div className="big-progress">
                   <div style={{ width: `${youtubeProgress}%` }}/>
                 </div>
-                <small>
-                  A importação continua no servidor enquanto o vídeo é preparado.
-                </small>
+                <small>O CortaAI continua preparando o vídeo mesmo quando o arquivo é longo.</small>
               </div>
             )}
 
@@ -743,7 +741,7 @@ export default function NewProject() {
                       }}
                     />
                     <small className="muted" style={{ display: 'block', marginTop: 10 }}>
-                      A linha do tempo usa o vídeo diretamente do seu computador e aparece antes do envio terminar.
+                      A timeline aparece antes do envio terminar para você já escolher o trecho que deseja analisar.
                     </small>
                   </div>
                 )}
@@ -795,7 +793,7 @@ export default function NewProject() {
               <span className="timeline-kicker"><Film size={15}/> SELEÇÃO VISUAL</span>
               <h2>2. Marque diretamente no vídeo o trecho que a IA deve analisar</h2>
               <p className="muted">
-                Arraste as duas alças sobre as prévias do vídeo. A IA vai ignorar introduções, intervalos e qualquer parte fora da seleção.
+                Arraste as duas alças sobre os frames. A IA ignora introduções, intervalos e qualquer parte fora da seleção.
               </p>
             </div>
             <div className="selection-summary">
@@ -835,12 +833,8 @@ export default function NewProject() {
               <button type="button" className="btn-soft" onClick={playSelection}>
                 <Play size={16}/> Reproduzir seleção
               </button>
-              <button type="button" className="btn-soft" onClick={setStartFromPlayhead}>
-                Início aqui
-              </button>
-              <button type="button" className="btn-soft" onClick={setEndFromPlayhead}>
-                Fim aqui
-              </button>
+              <button type="button" className="btn-soft" onClick={setStartFromPlayhead}>Início aqui</button>
+              <button type="button" className="btn-soft" onClick={setEndFromPlayhead}>Fim aqui</button>
             </div>
 
             <div className="timeline-toolbar-group">
@@ -850,16 +844,14 @@ export default function NewProject() {
               <button type="button" className="btn-soft" onClick={showFullTimeline} disabled={storyboardBusy}>
                 <RotateCcw size={16}/> Vídeo inteiro
               </button>
-              <button type="button" className="btn-soft" onClick={useFullVideo}>
-                Selecionar tudo
-              </button>
+              <button type="button" className="btn-soft" onClick={useFullVideo}>Selecionar tudo</button>
             </div>
           </div>
 
           <div className="visual-timeline-wrap">
             <div className="timeline-time-row">
               <span>{formatTime(windowStart)}</span>
-              <span>{storyboardBusy ? (storyboard.length ? 'Carregando as prévias do vídeo...' : 'Preparando a visualização...') : 'Arraste as alças roxas'}</span>
+              <span>{storyboardBusy ? (storyboard.length ? 'Completando prévias...' : 'Preparando timeline...') : 'Arraste as alças teal'}</span>
               <span>{formatTime(windowEnd)}</span>
             </div>
 
@@ -882,10 +874,7 @@ export default function NewProject() {
               <div className="timeline-dim timeline-dim-left" style={{ width: `${selectionLeft}%` }}/>
               <div className="timeline-dim timeline-dim-right" style={{ left: `${selectionRight}%` }}/>
 
-              <div
-                className="timeline-selection-box"
-                style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }}
-              >
+              <div className="timeline-selection-box" style={{ left: `${selectionLeft}%`, width: `${selectionWidth}%` }}>
                 <button
                   type="button"
                   className="timeline-handle timeline-handle-start"
@@ -895,9 +884,7 @@ export default function NewProject() {
                     event.stopPropagation()
                     setDragging('start')
                   }}
-                >
-                  <span/>
-                </button>
+                ><span/></button>
 
                 <button
                   type="button"
@@ -908,29 +895,16 @@ export default function NewProject() {
                     event.stopPropagation()
                     setDragging('end')
                   }}
-                >
-                  <span/>
-                </button>
+                ><span/></button>
               </div>
 
-              <div className="timeline-playhead" style={{ left: `${playheadLeft}%` }}>
-                <span/>
-              </div>
+              <div className="timeline-playhead" style={{ left: `${playheadLeft}%` }}><span/></div>
             </div>
 
             <div className="selection-time-cards">
-              <div>
-                <span>INÍCIO</span>
-                <strong>{formatTime(rangeStart)}</strong>
-              </div>
-              <div>
-                <span>DURAÇÃO</span>
-                <strong>{formatTime(selectedDuration)}</strong>
-              </div>
-              <div>
-                <span>FIM</span>
-                <strong>{formatTime(rangeEnd)}</strong>
-              </div>
+              <div><span>INÍCIO</span><strong>{formatTime(rangeStart)}</strong></div>
+              <div><span>DURAÇÃO</span><strong>{formatTime(selectedDuration)}</strong></div>
+              <div><span>FIM</span><strong>{formatTime(rangeEnd)}</strong></div>
             </div>
           </div>
         </section>
@@ -940,17 +914,17 @@ export default function NewProject() {
         <section className="panel">
           <h2>3. Configure os cortes</h2>
           <p className="muted">
-            A IA procura momentos completos dentro da seleção e prioriza os trechos com maior potencial, cada um com começo, contexto, desenvolvimento e conclusão.
+            A IA procura momentos completos dentro da seleção e prioriza cortes fortes, diferentes entre si e com começo, desenvolvimento e conclusão.
           </p>
 
           <div className="smart-analysis-note">
-            <strong>Análise inteligente do CortaAI</strong>
-            <span>Contexto → gancho → pico de interesse → conclusão. Cada corte é tratado como um resultado independente.</span>
+            <strong>Análise CortaAI</strong>
+            <span>Gancho → desenvolvimento → conclusão. O sistema evita repetir o mesmo momento em cortes diferentes.</span>
           </div>
 
           <div className="credit-model-note">
             <strong>Créditos por resultado</strong>
-            <span>Sem limite fixo para a duração do vídeo. O saldo limita a quantidade de cortes gerados: cada corte concluído consome 1 crédito.</span>
+            <span>Cada corte concluído consome 1 crédito. Nesta versão, você pode gerar até 3 cortes por análise.</span>
           </div>
 
           <div className="form-grid">
@@ -959,12 +933,6 @@ export default function NewProject() {
               <select value={clipsCount} onChange={e => setClipsCount(Number(e.target.value))}>
                 <option value={1}>1 corte</option>
                 <option value={3}>3 cortes</option>
-                <option value={5}>5 cortes</option>
-                <option value={6}>6 cortes</option>
-                <option value={8}>8 cortes</option>
-                <option value={10}>10 cortes</option>
-                <option value={15}>15 cortes</option>
-                <option value={20}>20 cortes</option>
               </select>
             </label>
 
@@ -992,7 +960,7 @@ export default function NewProject() {
             <label>
               Estilo da análise
               <select value={mode} onChange={e => setMode(e.target.value)}>
-                <option value="best">Melhores momentos / interesse</option>
+                <option value="best">Melhores momentos</option>
                 <option value="hooks">Ganchos fortes</option>
                 <option value="educational">Educativo / informação</option>
                 <option value="funny">Leve / engraçado</option>
@@ -1001,11 +969,7 @@ export default function NewProject() {
           </div>
 
           <label className="toggle-row">
-            <input
-              type="checkbox"
-              checked={captions}
-              onChange={e => setCaptions(e.target.checked)}
-            />
+            <input type="checkbox" checked={captions} onChange={e => setCaptions(e.target.checked)}/>
             <span>Gerar legendas automáticas</span>
           </label>
 

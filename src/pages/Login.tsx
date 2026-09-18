@@ -23,7 +23,7 @@ export default function Login() {
     setBusy(false)
 
     if (error) {
-      setError('E-mail ou senha incorretos. Confira os dados e tente novamente.')
+      setError(error.message)
       return
     }
 
@@ -33,9 +33,12 @@ export default function Login() {
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={submit}>
-        <div className="brand center"><div className="brand-dot">C</div><span>CortaAI</span></div>
+        <div className="brand center auth-brand">
+          <div className="brand-dot">C</div>
+          <span>Corta<strong>AI</strong></span>
+        </div>
         <h1>Bem-vindo de volta</h1>
-        <p>Entre na sua conta para continuar seus projetos.</p>
+        <p>Entre para continuar seus projetos e acessar seus cortes.</p>
 
         <input
           type="email"
@@ -59,7 +62,7 @@ export default function Login() {
           {busy ? 'Entrando...' : 'Entrar'}
         </button>
 
-        <div className="auth-link">Ainda não tem uma conta? <Link to="/signup">Criar conta</Link></div>
+        <div className="auth-link">Ainda não tem conta? <Link to="/signup">Criar conta</Link></div>
       </form>
     </div>
   )

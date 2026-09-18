@@ -1,0 +1,254 @@
+.neural-shell {
+  /* Compatibilidade com os componentes antigos que ainda usam as variáveis originais. */
+  --bg: #020606;
+  --s: #0b1118;
+  --ink: #f6f8fa;
+  --muted: #7d8995;
+  --line: #1d2a33;
+  --v: #13d8c4;
+  --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+}
+
+.neural-main .process-list .done,
+.neural-main .process-list .active-step {
+  color: #13d8c4;
+}
+
+.neural-main .process-list div:not(.done):not(.active-step) {
+  color: #66737d;
+}
+
+.neural-main .toggle-row input,
+.neural-main input[type='checkbox'],
+.neural-main input[type='radio'] {
+  accent-color: #13d8c4;
+}
+
+.neural-main .schedule-selected {
+  border: 1px solid rgba(19, 216, 196, .18);
+  background: rgba(19, 216, 196, .07);
+  color: #dce7e8;
+}
+
+.neural-main .schedule-item {
+  border-color: #1d2a33;
+  background: #080e14;
+  color: #eef3f5;
+}
+
+.neural-main .schedule-item > div:first-child span,
+.neural-main .schedule-hint {
+  color: #7d8995;
+}
+
+.neural-main .schedule-status {
+  border: 1px solid #26343e;
+  background: #101820;
+  color: #9ca8b1;
+}
+
+.neural-main .status-published {
+  border-color: #174b3c;
+  background: #092219;
+  color: #7de7c8;
+}
+
+.neural-main .status-scheduled {
+  border-color: rgba(19, 216, 196, .24);
+  background: rgba(19, 216, 196, .08);
+  color: #13d8c4;
+}
+
+.neural-main .status-waiting_connection {
+  border-color: #5a4922;
+  background: #211b0d;
+  color: #e1bd63;
+}
+
+.neural-main .status-failed {
+  border-color: #5b242b;
+  background: #261014;
+  color: #ff9aa5;
+}
+
+.neural-main .schedule-error {
+  color: #ff9aa5;
+}
+
+.neural-main .settings-meta > div,
+.neural-main .maintenance-job-grid > div {
+  border: 1px solid #1d2a33;
+  background: #080e14;
+  color: #f6f8fa;
+}
+
+.neural-main .settings-meta span,
+.neural-main .maintenance-job-grid span {
+  color: #7d8995;
+}
+
+.neural-main .appearance-current {
+  border: 1px solid rgba(19, 216, 196, .24);
+  background: rgba(19, 216, 196, .08);
+  color: #13d8c4;
+}
+
+.neural-main .maintenance-title svg,
+.neural-main .maintenance-section-title svg {
+  color: #13d8c4;
+}
+
+.neural-main .maintenance-ok {
+  color: #6ee7c7;
+}
+
+.neural-main .maintenance-error {
+  color: #ff8f9d;
+}
+
+.neural-main .maintenance-empty {
+  border-color: #1d2a33;
+  background: #080e14;
+  color: #8c99a3;
+}
+
+.neural-main .maintenance-error-row {
+  border-color: #47252c;
+  background: #190d11;
+}
+
+.neural-main .cortaai-delete-modal {
+  border-color: #24313b;
+  background: #0b1118;
+  color: #f6f8fa;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .58);
+}
+
+.neural-main .cortaai-delete-modal > p,
+.neural-main .cortaai-modal-close {
+  color: #8e9aa3;
+}
+
+.neural-main .cortaai-modal-close {
+  border-color: #26343e;
+  background: #101820;
+}
+
+.neural-main .delete-modal-icon {
+  background: #261014;
+  color: #ff8fa4;
+}
+
+.neural-main .delete-modal-warning {
+  border-color: #4d2931;
+  background: #26171b;
+  color: #d8aeb7;
+}
+
+.neural-main .delete-modal-warning strong {
+  color: #ff95aa;
+}
+
+.neural-main .btn-danger {
+  border-color: #7a2d3e;
+  background: #b83b55;
+  color: #fff;
+}
+
+.neural-main .btn-danger:hover:not(:disabled) {
+  background: #ca4862;
+}
+
+/* Template Studio: remove os últimos fundos claros/roxos sem alterar a lógica do editor. */
+.neural-main :is(
+  .template-card,
+  .template-control-card,
+  .template-save-box,
+  .template-saved-apply,
+  .template-live-pane,
+  .template-empty,
+  .template-message
+) {
+  border-color: #1d2a33;
+  background: #0a1016;
+  color: #eef3f5;
+}
+
+.neural-main .template-view-switcher button {
+  border-color: #26343e;
+  background: #0a1016;
+  color: #89949e;
+}
+
+.neural-main .template-view-switcher button.active {
+  border-color: rgba(19, 216, 196, .35);
+  background: rgba(19, 216, 196, .10);
+  color: #13d8c4;
+}
+
+.neural-main .template-section-label,
+.neural-main .template-live-pane-head strong,
+.neural-main .template-tool-icon,
+.neural-main .caption-live-badge {
+  color: #13d8c4;
+}
+
+.neural-main .template-file-button,
+.neural-main .template-remove-media,
+.neural-main .template-delete {
+  border-color: #26343e;
+  background: #101820;
+  color: #c5d0d6;
+}
+
+.neural-main .template-hint,
+.neural-main .template-card-copy span,
+.neural-main .template-save-box small {
+  color: #7d8995;
+}
+
+.neural-main .free-watermark-lock {
+  border-color: rgba(19, 216, 196, .26) !important;
+  background: rgba(19, 216, 196, .07) !important;
+}
+
+.neural-main .free-watermark-lock-head span {
+  color: #13d8c4;
+}
+
+/* Resultados: reforça a identidade teal mesmo com regras antigas de tema. */
+.neural-main .results-eyebrow,
+.neural-main .cortascore-label {
+  border-color: rgba(19, 216, 196, .26) !important;
+  background: rgba(19, 216, 196, .08) !important;
+  color: #13d8c4 !important;
+}
+
+.neural-main .clip-card-final {
+  border-color: #1d2a33 !important;
+  background: linear-gradient(180deg, #0d151d, #080e14) !important;
+}
+
+.neural-main .clip-card-final:hover,
+.neural-main .clip-card-final:focus-within {
+  border-color: rgba(19, 216, 196, .42) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .42), 0 0 30px rgba(19, 216, 196, .06) !important;
+}
+
+.neural-main .clip-card-final .cortascore-breakdown > span,
+.neural-main .clip-card-final .clip-hashtags {
+  border-color: #1d2a33 !important;
+  background: #0a1016 !important;
+}
+
+.neural-main .clip-card-final .clip-hashtags span,
+.neural-main .mini-copy {
+  color: #a7c9c6 !important;
+}
+
+@media (max-width: 640px) {
+  .neural-main .schedule-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}
