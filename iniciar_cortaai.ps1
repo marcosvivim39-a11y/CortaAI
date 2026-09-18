@@ -42,6 +42,42 @@ function Get-ListeningConnection {
         Select-Object -First 1
 }
 
+function Test-ProcessTreeScope {
+    param(
+        [Parameter(Mandatory = $true)][int]$ProcessId,
+        [Parameter(Mandatory = $true)][string]$Scope
+    )
+
+    $currentId = $ProcessId
+    $seen = @{}
+
+    for ($depth = 0; $depth -lt 8; $depth++) {
+        if (-not $currentId -or $seen.ContainsKey($currentId)) {
+            break
+        }
+
+        $seen[$currentId] = $true
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId = $currentId" -ErrorAction SilentlyContinue
+
+        if (-not $process) {
+            break
+        }
+
+        $text = "$($process.ExecutablePath) $($process.CommandLine)"
+        if ($text -match [regex]::Escape($Scope)) {
+            return $true
+        }
+
+        if (-not $process.ParentProcessId -or $process.ParentProcessId -eq 0) {
+            break
+        }
+
+        $currentId = [int]$process.ParentProcessId
+    }
+
+    return $false
+}
+
 function Test-CortaAIHealth {
     param(
         [Parameter(Mandatory = $true)][string]$Url,
@@ -63,12 +99,10 @@ Write-Host "==============================================" -ForegroundColor Mag
 
 Write-Host "[1/4] API local + Timeline + Editor + Agendador..." -ForegroundColor Cyan
 
-$ExistingApi = Get-ScopedProcess -Pattern '(?i)uvicorn\s+api:app|uvicorn.*api:app' -Scope $WorkerDir
 $ApiPort = Get-ListeningConnection -Port 8000
-$ApiHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8000/health" -ExpectedService "cortaai-local-api"
 
-if ($ExistingApi) {
-    Write-Host "[OK] API local já está ativa - PID $($ExistingApi.ProcessId)" -ForegroundColor Yellow
+if ($ApiPort -and (Test-ProcessTreeScope -ProcessId $ApiPort.OwningProcess -Scope $WorkerDir)) {
+    Write-Host "[OK] API local já está ativa - PID $($ApiPort.OwningProcess)" -ForegroundColor Yellow
 } elseif ($ApiPort) {
     $foreignPid = $ApiPort.OwningProcess
     $foreign = Get-CimInstance Win32_Process -Filter "ProcessId = $foreignPid" -ErrorAction SilentlyContinue
@@ -88,12 +122,10 @@ Start-Sleep -Seconds 2
 
 Write-Host "[2/4] Radar Viral automático..." -ForegroundColor Cyan
 
-$ExistingRadar = Get-ScopedProcess -Pattern '(?i)uvicorn\s+radar_api:app|uvicorn.*radar_api:app' -Scope $WorkerDir
 $RadarPort = Get-ListeningConnection -Port 8001
-$RadarHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8001/health" -ExpectedService "cortaai-radar"
 
-if ($ExistingRadar) {
-    Write-Host "[OK] Radar Viral já está ativo - PID $($ExistingRadar.ProcessId)" -ForegroundColor Yellow
+if ($RadarPort -and (Test-ProcessTreeScope -ProcessId $RadarPort.OwningProcess -Scope $WorkerDir)) {
+    Write-Host "[OK] Radar Viral já está ativo - PID $($RadarPort.OwningProcess)" -ForegroundColor Yellow
 } elseif ($RadarPort) {
     $foreignPid = $RadarPort.OwningProcess
     $foreign = Get-CimInstance Win32_Process -Filter "ProcessId = $foreignPid" -ErrorAction SilentlyContinue
