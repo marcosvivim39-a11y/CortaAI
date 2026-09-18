@@ -67,11 +67,13 @@ $ExistingApi = Get-ScopedProcess -Pattern '(?i)uvicorn\s+api:app|uvicorn.*api:ap
 $ApiPort = Get-ListeningConnection -Port 8000
 $ApiHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8000/health" -ExpectedService "cortaai-local-api"
 
-if ($ApiHealthy -or $ExistingApi) {
-    $pidText = if ($ExistingApi) { " - PID $($ExistingApi.ProcessId)" } else { "" }
-    Write-Host "[OK] API local já está ativa$pidText" -ForegroundColor Yellow
+if ($ExistingApi) {
+    Write-Host "[OK] API local já está ativa - PID $($ExistingApi.ProcessId)" -ForegroundColor Yellow
 } elseif ($ApiPort) {
-    throw "A porta 8000 já está ocupada pelo PID $($ApiPort.OwningProcess), mas não responde como CortaAI. Nada foi finalizado."
+    $foreignPid = $ApiPort.OwningProcess
+    $foreign = Get-CimInstance Win32_Process -Filter "ProcessId = $foreignPid" -ErrorAction SilentlyContinue
+    $foreignCmd = if ($foreign) { $foreign.CommandLine } else { "comando indisponível" }
+    throw "A porta 8000 já está ocupada pelo PID $foreignPid fora deste projeto. Processo: $foreignCmd"
 } else {
     Start-Process powershell -ArgumentList @(
         "-NoExit",
@@ -90,11 +92,13 @@ $ExistingRadar = Get-ScopedProcess -Pattern '(?i)uvicorn\s+radar_api:app|uvicorn
 $RadarPort = Get-ListeningConnection -Port 8001
 $RadarHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8001/health" -ExpectedService "cortaai-radar"
 
-if ($RadarHealthy -or $ExistingRadar) {
-    $pidText = if ($ExistingRadar) { " - PID $($ExistingRadar.ProcessId)" } else { "" }
-    Write-Host "[OK] Radar Viral já está ativo$pidText" -ForegroundColor Yellow
+if ($ExistingRadar) {
+    Write-Host "[OK] Radar Viral já está ativo - PID $($ExistingRadar.ProcessId)" -ForegroundColor Yellow
 } elseif ($RadarPort) {
-    throw "A porta 8001 já está ocupada pelo PID $($RadarPort.OwningProcess), mas não responde como Radar CortaAI. Nada foi finalizado."
+    $foreignPid = $RadarPort.OwningProcess
+    $foreign = Get-CimInstance Win32_Process -Filter "ProcessId = $foreignPid" -ErrorAction SilentlyContinue
+    $foreignCmd = if ($foreign) { $foreign.CommandLine } else { "comando indisponível" }
+    throw "A porta 8001 já está ocupada pelo PID $foreignPid fora deste projeto. Processo: $foreignCmd"
 } else {
     Start-Process powershell -ArgumentList @(
         "-NoExit",
