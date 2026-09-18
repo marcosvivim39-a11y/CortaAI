@@ -74,6 +74,8 @@ DEFAULT_SETTINGS = {
     "region": "BR",
     "youtube_enabled": True,
     "youtube_popular_limit": 25,
+    "min_items_per_category": 4,
+    "youtube_seed_limit": 6,
 }
 
 GOOGLE_TRENDS_RSS = "https://trends.google.com/trending/rss?geo={region}"
@@ -109,7 +111,16 @@ CATEGORY_RULES = {
         "marvel", "cinema", "famoso", "famosa",
     },
 }
-VALID_CATEGORIES = set(CATEGORY_RULES)
+CATEGORY_ORDER = ("futebol", "games", "noticias", "podcasts", "entretenimento")
+VALID_CATEGORIES = set(CATEGORY_ORDER)
+
+CATEGORY_SEED_QUERIES = {
+    "futebol": "futebol brasil melhores momentos",
+    "games": "games brasil gameplay novidades",
+    "noticias": "notícias brasil hoje",
+    "podcasts": "podcast brasil entrevista",
+    "entretenimento": "entretenimento brasil famosos",
+}
 
 _store_lock = threading.RLock()
 _cycle_lock = threading.Lock()
@@ -143,6 +154,8 @@ class RadarSettingsPayload(BaseModel):
     expiry_hours: int | None = None
     youtube_enabled: bool | None = None
     youtube_popular_limit: int | None = None
+    min_items_per_category: int | None = None
+    youtube_seed_limit: int | None = None
 
 
 def _read_json(path: Path, fallback: Any) -> Any:
@@ -169,6 +182,8 @@ def _normalize_settings(raw: dict | None) -> dict:
     current["expiry_hours"] = max(6, min(168, _safe_int(current.get("expiry_hours"), 48)))
     current["youtube_enabled"] = bool(current.get("youtube_enabled"))
     current["youtube_popular_limit"] = max(5, min(50, _safe_int(current.get("youtube_popular_limit"), 25)))
+    current["min_items_per_category"] = max(0, min(12, _safe_int(current.get("min_items_per_category"), 4)))
+    current["youtube_seed_limit"] = max(1, min(12, _safe_int(current.get("youtube_seed_limit"), 6)))
     current["region"] = str(current.get("region") or "BR").strip().upper()[:2] or "BR"
     return current
 
@@ -699,6 +714,91 @@ def fetch_youtube_search(
     }
 
 
+def fetch_youtube_category_seed(
+    api_key: str,
+    category: str,
+    region: str,
+    limit: int,
+    expiry_hours: int,
+) -> list[dict]:
+    query = CATEGORY_SEED_QUERIES.get(category) or category
+    published_after = (_now() - timedelta(days=7)).isoformat().replace("+00:00", "Z")
+    response = requests.get(
+        YOUTUBE_SEARCH_URL,
+        params={
+            "part": "snippet",
+            "q": query,
+            "type": "video",
+            "order": "viewCount",
+            "publishedAfter": published_after,
+            "regionCode": region,
+            "maxResults": max(1, min(12, int(limit or 6))),
+            "safeSearch": "moderate",
+            "videoEmbeddable": "true",
+            "key": api_key,
+        },
+        timeout=25,
+    )
+    response.raise_for_status()
+    payload = response.json()
+
+    ids = []
+    for row in payload.get("items") or []:
+        candidate = str((row.get("id") or {}).get("videoId") or "").strip()
+        if candidate and candidate not in ids:
+            ids.append(candidate)
+
+    items = _youtube_details_as_items(
+        api_key,
+        ids,
+        query,
+        expiry_hours,
+    )
+    for item in items:
+        item["category"] = category
+        item["traffic_text"] = "Radar automático"
+        item["topic"] = query
+    return items
+
+
+def _balanced_limit(items: list[dict], limit: int, min_per_category: int) -> list[dict]:
+    ranked = sorted(
+        items,
+        key=lambda row: (
+            int(row.get("viral_score") or 0),
+            str(row.get("created_at") or ""),
+        ),
+        reverse=True,
+    )
+    if limit <= 0:
+        return []
+
+    selected: list[dict] = []
+    selected_ids: set[str] = set()
+
+    for category in CATEGORY_ORDER:
+        rows = [row for row in ranked if row.get("category") == category]
+        for row in rows[:max(0, min_per_category)]:
+            row_id = str(row.get("id") or id(row))
+            if row_id in selected_ids:
+                continue
+            selected.append(row)
+            selected_ids.add(row_id)
+            if len(selected) >= limit:
+                return selected
+
+    for row in ranked:
+        row_id = str(row.get("id") or id(row))
+        if row_id in selected_ids:
+            continue
+        selected.append(row)
+        selected_ids.add(row_id)
+        if len(selected) >= limit:
+            break
+
+    return selected
+
+
 def _match_topic(title: str, topics: list[dict]) -> dict | None:
     title_tokens = _tokens(title)
     if not title_tokens:
@@ -850,7 +950,11 @@ def cleanup_items(items: list[dict], settings: dict) -> tuple[list[dict], int]:
     max_active = settings["max_active_items"]
     used = [row for row in kept if row.get("status") == "used"][-100:]
     active_all = [row for row in kept if row.get("status") != "used"]
-    active = active_all[:max_active]
+    active = _balanced_limit(
+        active_all,
+        max_active,
+        settings.get("min_items_per_category", 4),
+    )
     removed += max(0, len(active_all) - len(active))
     return active + used, removed
 
@@ -918,31 +1022,19 @@ def run_cycle(trigger: str = "scheduler") -> dict:
 
     try:
         topics = fetch_google_trends(settings["region"])
-        existing = load_items()
+        existing = [
+            row for row in load_items()
+            if row.get("source_type") == "youtube"
+        ]
         existing, cleaned = cleanup_items(existing, settings)
         known = {str(row.get("dedupe_key") or "") for row in existing}
         candidates: list[dict] = []
 
-        for topic in topics[:settings["max_new_items_per_cycle"]]:
-            item = _make_item(
-                title=topic["title"],
-                category=classify_category(topic["title"]),
-                source_type="trend",
-                source_url=f"https://trends.google.com/trending?geo={settings['region']}",
-                thumbnail=topic.get("thumbnail") or "",
-                channel_title="Google Trends",
-                topic=topic["title"],
-                traffic=int(topic.get("traffic") or 0),
-                traffic_text=str(topic.get("traffic_text") or ""),
-                trend_rank=int(topic.get("rank") or 100),
-                expiry_hours=settings["expiry_hours"],
-            )
-            if item["dedupe_key"] not in known:
-                candidates.append(item)
-                known.add(item["dedupe_key"])
-
+        # Google Trends é sinal de ranking/assunto. A biblioteca visível é só YouTube.
         api_key = _env("YOUTUBE_DATA_API_KEY")
         youtube_count = 0
+        youtube_seed_count = 0
+        youtube_seed_queries = 0
         if settings.get("youtube_enabled") and api_key:
             try:
                 videos = fetch_youtube_popular(api_key, settings["region"], settings["youtube_popular_limit"])
@@ -974,10 +1066,62 @@ def run_cycle(trigger: str = "scheduler") -> dict:
             except Exception as exc:
                 print(f"[radar] YouTube popular indisponível: {exc}", flush=True)
 
+            # Garante conteúdo real em todas as categorias sem repetir buscas
+            # quando a biblioteca já possui o mínimo configurado.
+            active_for_counts = [
+                row for row in (existing + candidates)
+                if row.get("status") != "used" and row.get("source_type") == "youtube"
+            ]
+            counts = {
+                category: sum(1 for row in active_for_counts if row.get("category") == category)
+                for category in CATEGORY_ORDER
+            }
+
+            for category in CATEGORY_ORDER:
+                minimum = settings.get("min_items_per_category", 4)
+                needed = max(0, minimum - counts.get(category, 0))
+                if needed <= 0:
+                    continue
+
+                youtube_seed_queries += 1
+                try:
+                    seeded = fetch_youtube_category_seed(
+                        api_key=api_key,
+                        category=category,
+                        region=settings["region"],
+                        limit=max(needed, settings.get("youtube_seed_limit", 6)),
+                        expiry_hours=settings["expiry_hours"],
+                    )
+                    for item in seeded:
+                        if item["dedupe_key"] in known:
+                            continue
+                        candidates.append(item)
+                        known.add(item["dedupe_key"])
+                        youtube_count += 1
+                        youtube_seed_count += 1
+                        counts[category] = counts.get(category, 0) + 1
+                        if counts[category] >= minimum:
+                            break
+                except requests.HTTPError as exc:
+                    print(f"[radar] Seed YouTube {category} indisponível: {exc}", flush=True)
+                    response = getattr(exc, "response", None)
+                    if response is not None and response.status_code == 403:
+                        break
+                except Exception as exc:
+                    print(f"[radar] Seed YouTube {category} indisponível: {exc}", flush=True)
+
         candidates.sort(key=lambda row: int(row.get("viral_score") or 0), reverse=True)
-        candidates = candidates[:settings["max_new_items_per_cycle"]]
+        candidates = _balanced_limit(
+            candidates,
+            settings["max_new_items_per_cycle"],
+            settings.get("min_items_per_category", 4),
+        )
         candidates, curator = apply_ai_curator(candidates)
-        candidates.sort(key=lambda row: int(row.get("viral_score") or 0), reverse=True)
+        candidates = _balanced_limit(
+            candidates,
+            settings["max_new_items_per_cycle"],
+            settings.get("min_items_per_category", 4),
+        )
 
         merged, removed_after = cleanup_items(candidates + existing, settings)
         save_items(merged)
@@ -992,6 +1136,8 @@ def run_cycle(trigger: str = "scheduler") -> dict:
             "topics_found": len(topics),
             "items_added": len(candidates),
             "youtube_items_added": youtube_count,
+            "youtube_seed_items_added": youtube_seed_count,
+            "youtube_seed_queries": youtube_seed_queries,
             "items_active": len([row for row in merged if row.get("status") != "used"]),
             "items_removed": cleaned + removed_after,
             "youtube_provider": "enabled" if (api_key and settings.get("youtube_enabled")) else "not_configured",
