@@ -150,7 +150,7 @@ def safe_name(name: str) -> str:
 def validate_project_id(project_id: str) -> str:
     value = (project_id or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", value):
-        raise HTTPException(status_code=400, detail="project_id invÃ¡lido.")
+        raise HTTPException(status_code=400, detail="project_id inválido.")
     return value
 
 
@@ -203,7 +203,7 @@ def validate_youtube_url(url: str) -> str:
         parsed = urlparse(value)
         host = (parsed.hostname or "").lower()
     except Exception:
-        raise HTTPException(status_code=400, detail="Link do YouTube invÃ¡lido.")
+        raise HTTPException(status_code=400, detail="Link do YouTube inválido.")
 
     valid_host = (
         host == "youtube.com"
@@ -212,7 +212,7 @@ def validate_youtube_url(url: str) -> str:
     )
 
     if parsed.scheme not in ("http", "https") or not valid_host:
-        raise HTTPException(status_code=400, detail="Informe um link vÃ¡lido do YouTube.")
+        raise HTTPException(status_code=400, detail="Informe um link válido do YouTube.")
 
     return value
 
@@ -233,12 +233,12 @@ def get_user_id(authorization: str | None) -> str:
     )
 
     if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="SessÃ£o invÃ¡lida.")
+        raise HTTPException(status_code=401, detail="Sessão inválida.")
 
     data = r.json()
     user_id = data.get("id")
     if not user_id:
-        raise HTTPException(status_code=401, detail="UsuÃ¡rio nÃ£o identificado.")
+        raise HTTPException(status_code=401, detail="Usuário não identificado.")
 
     return user_id
 
@@ -254,7 +254,7 @@ def get_project_for_user(project_id: str, user_id: str):
     )
     rows = result.data or []
     if not rows:
-        raise HTTPException(status_code=404, detail="Projeto nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
     return rows[0]
 
 
@@ -269,7 +269,7 @@ def get_clip_for_user(clip_id: str, user_id: str):
     )
     rows = result.data or []
     if not rows:
-        raise HTTPException(status_code=404, detail="Corte nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Corte não encontrado.")
     return rows[0]
 
 
@@ -544,7 +544,7 @@ def editor_template_avatar_asset(work: Path, state: dict, width: int, height: in
     except (ValueError, binascii.Error):
         return None
 
-    # O front reduz para 320x320. Limite defensivo para nÃ£o aceitar payload gigante.
+    # O front reduz para 320x320. Limite defensivo para não aceitar payload gigante.
     if not raw or len(raw) > 2_000_000:
         return None
 
@@ -787,7 +787,7 @@ def original_video_file(video_row: dict, work: Path):
             video_row.get("project_id"),
         )
         if not source.exists():
-            raise RuntimeError(f"VÃ­deo original local nÃ£o encontrado: {source}")
+            raise RuntimeError(f"Vídeo original local não encontrado: {source}")
         # CORTAAI_LAZY_RENDER_V1: evita copiar novamente um arquivo que ja e local.
         print(f"[editor/render] Fonte original local direta: {source}", flush=True)
         return source
@@ -1006,7 +1006,7 @@ def schedule_clip_storage(clip: dict):
 def local_clip_file(clip: dict, work: Path):
     storage_path = schedule_clip_storage(clip)
     if not storage_path:
-        raise RuntimeError("Arquivo do corte nÃ£o encontrado.")
+        raise RuntimeError("Arquivo do corte não encontrado.")
 
     target = work / "clip.mp4"
     download_storage("clips", storage_path, target)
@@ -1076,7 +1076,7 @@ def publish_tiktok(clip: dict, caption: str):
         upload_url = data.get("upload_url")
         publish_id = data.get("publish_id")
         if not upload_url or not publish_id:
-            raise RuntimeError("TikTok nÃ£o retornou upload_url/publish_id.")
+            raise RuntimeError("TikTok não retornou upload_url/publish_id.")
 
         with video.open("rb") as handle:
             upload = requests.put(
@@ -1119,7 +1119,7 @@ def publish_instagram(clip: dict, caption: str):
     storage_path = schedule_clip_storage(clip)
     video_url = signed_clip_url(storage_path, 3600)
     if not video_url:
-        raise RuntimeError("NÃ£o foi possÃ­vel criar URL temporÃ¡ria para o Instagram.")
+        raise RuntimeError("Não foi possível criar URL temporária para o Instagram.")
 
     create = requests.post(
         f"{graph_base}/{graph_version}/{ig_user_id}/media",
@@ -1134,7 +1134,7 @@ def publish_instagram(clip: dict, caption: str):
     create.raise_for_status()
     creation_id = (create.json() or {}).get("id")
     if not creation_id:
-        raise RuntimeError("Instagram nÃ£o retornou o ID do container.")
+        raise RuntimeError("Instagram não retornou o ID do container.")
 
     deadline = time.time() + 180
     while time.time() < deadline:
@@ -1154,7 +1154,7 @@ def publish_instagram(clip: dict, caption: str):
             raise RuntimeError(f"Instagram retornou status {status_code}.")
         time.sleep(5)
     else:
-        raise RuntimeError("Instagram ainda estÃ¡ processando o vÃ­deo.")
+        raise RuntimeError("Instagram ainda está processando o vídeo.")
 
     publish = requests.post(
         f"{graph_base}/{graph_version}/{ig_user_id}/media_publish",
@@ -1167,7 +1167,7 @@ def publish_instagram(clip: dict, caption: str):
     publish.raise_for_status()
     media_id = (publish.json() or {}).get("id")
     if not media_id:
-        raise RuntimeError("Instagram nÃ£o retornou o ID da publicaÃ§Ã£o.")
+        raise RuntimeError("Instagram não retornou o ID da publicação.")
     return str(media_id)
 
 
@@ -1210,7 +1210,7 @@ def publish_youtube(clip: dict, caption: str):
         init.raise_for_status()
         upload_url = init.headers.get("Location")
         if not upload_url:
-            raise RuntimeError("YouTube nÃ£o retornou a URL de upload.")
+            raise RuntimeError("YouTube não retornou a URL de upload.")
 
         with video.open("rb") as handle:
             upload = requests.put(
@@ -1225,7 +1225,7 @@ def publish_youtube(clip: dict, caption: str):
         upload.raise_for_status()
         video_id = (upload.json() or {}).get("id")
         if not video_id:
-            raise RuntimeError("YouTube nÃ£o retornou o ID do vÃ­deo.")
+            raise RuntimeError("YouTube não retornou o ID do vídeo.")
         return str(video_id)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -1242,7 +1242,7 @@ def publish_item(item: dict):
     )
     rows = clip_result.data or []
     if not rows:
-        raise RuntimeError("Corte do agendamento nÃ£o foi encontrado.")
+        raise RuntimeError("Corte do agendamento não foi encontrado.")
 
     clip = rows[0]
     platform = item["platform"]
@@ -1255,14 +1255,14 @@ def publish_item(item: dict):
     if platform == "youtube":
         return publish_youtube(clip, caption)
 
-    raise RuntimeError("Plataforma invÃ¡lida.")
+    raise RuntimeError("Plataforma inválida.")
 
 
 def process_schedule_by_id(schedule_id: str):
     items = load_schedules()
     index = next((i for i, row in enumerate(items) if row.get("id") == schedule_id), None)
     if index is None:
-        raise RuntimeError("Agendamento nÃ£o encontrado.")
+        raise RuntimeError("Agendamento não encontrado.")
 
     item = dict(items[index])
     item["status"] = "publishing"
@@ -1385,7 +1385,7 @@ async def upload_video(
         await file.close()
         raise HTTPException(
             status_code=415,
-            detail="Formato de vÃ­deo nÃ£o suportado. Use MP4, MOV, MKV, WEBM, AVI ou M4V.",
+            detail="Formato de vídeo não suportado. Use MP4, MOV, MKV, WEBM, AVI ou M4V.",
         )
 
     content_type = (file.content_type or "").lower()
@@ -1394,7 +1394,7 @@ async def upload_video(
         or content_type in {"application/octet-stream", "application/x-matroska"}
     ):
         await file.close()
-        raise HTTPException(status_code=415, detail="O arquivo enviado nÃ£o parece ser um vÃ­deo.")
+        raise HTTPException(status_code=415, detail="O arquivo enviado não parece ser um vídeo.")
     project_dir = VIDEOS_DIR / user_id / project_id
     project_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1601,9 +1601,9 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             speed = re.sub(r"\x1b\[[0-9;]*m", "", (data.get("_speed_str") or "")).strip()
             eta = data.get("eta")
 
-            message = f"Baixando vÃ­deo do YouTube... {percent:.0f}%"
+            message = f"Baixando vídeo do YouTube... {percent:.0f}%"
             if speed:
-                message += f" â€¢ {speed}"
+                message += f" • {speed}"
 
             _set_youtube_import_job(
                 job_id,
@@ -1621,9 +1621,9 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
                 job_id,
                 status="processing",
                 progress=99.0,
-                message="Download concluÃ­do. Finalizando vÃ­deo...",
+                message="Download concluído. Finalizando vídeo...",
             )
-            print(f"[youtube:{job_id}] Download concluÃ­do. Finalizando arquivo...", flush=True)
+            print(f"[youtube:{job_id}] Download concluído. Finalizando arquivo...", flush=True)
 
     options = {
         "format": (
@@ -1675,7 +1675,7 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             candidates.append(candidate)
 
         if not candidates:
-            raise RuntimeError("O YouTube terminou, mas o arquivo final nÃ£o foi encontrado.")
+            raise RuntimeError("O YouTube terminou, mas o arquivo final não foi encontrado.")
 
         target = max(candidates, key=lambda p: p.stat().st_size)
 
@@ -1687,7 +1687,7 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             "filename": target.name,
             "size_bytes": target.stat().st_size,
             "youtube_id": (info or {}).get("id"),
-            "title": (info or {}).get("title") or "VÃ­deo do YouTube",
+            "title": (info or {}).get("title") or "Vídeo do YouTube",
             "duration": (info or {}).get("duration"),
             "thumbnail": (info or {}).get("thumbnail"),
             "channel": (info or {}).get("channel") or (info or {}).get("uploader"),
@@ -1698,10 +1698,10 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             job_id,
             status="done",
             progress=100.0,
-            message="VÃ­deo importado com sucesso.",
+            message="Vídeo importado com sucesso.",
             result=result,
         )
-        print(f"[youtube:{job_id}] ImportaÃ§Ã£o concluÃ­da: {target}", flush=True)
+        print(f"[youtube:{job_id}] Importação concluída: {target}", flush=True)
 
     except Exception as exc:
         print(f"[youtube:{job_id}] ERRO: {exc}", flush=True)
@@ -1715,7 +1715,7 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
         _set_youtube_import_job(
             job_id,
             status="error",
-            message="NÃ£o foi possÃ­vel importar este vÃ­deo do YouTube.",
+            message="Não foi possível importar este vídeo do YouTube.",
             error=str(exc),
         )
 
@@ -1761,7 +1761,7 @@ def youtube_import_start(
         "job_id": job_id,
         "status": "queued",
         "progress": 0,
-        "message": "ImportaÃ§Ã£o iniciada.",
+        "message": "Importação iniciada.",
     }
 
 
@@ -1774,7 +1774,7 @@ def youtube_import_status(
     job = _get_youtube_import_job(job_id)
 
     if not job or job.get("user_id") != user_id:
-        raise HTTPException(status_code=404, detail="ImportaÃ§Ã£o nÃ£o encontrada.")
+        raise HTTPException(status_code=404, detail="Importação não encontrada.")
 
     return {
         "ok": True,
@@ -1821,16 +1821,16 @@ def youtube_info(
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:
-        print(f"[youtube] Falha ao obter informaÃ§Ãµes: {exc}", flush=True)
-        raise HTTPException(status_code=400, detail="NÃ£o foi possÃ­vel carregar esse vÃ­deo do YouTube.")
+        print(f"[youtube] Falha ao obter informações: {exc}", flush=True)
+        raise HTTPException(status_code=400, detail="Não foi possível carregar esse vídeo do YouTube.")
 
     if not info:
-        raise HTTPException(status_code=400, detail="VÃ­deo nÃ£o encontrado.")
+        raise HTTPException(status_code=400, detail="Vídeo não encontrado.")
 
     return {
         "ok": True,
         "youtube_id": info.get("id"),
-        "title": info.get("title") or "VÃ­deo do YouTube",
+        "title": info.get("title") or "Vídeo do YouTube",
         "duration": info.get("duration"),
         "thumbnail": info.get("thumbnail"),
         "channel": info.get("channel") or info.get("uploader"),
@@ -1862,7 +1862,7 @@ def youtube_import(
             speed = data.get("_speed_str", "").strip()
             print(f"[youtube] Download {percent} {speed}", flush=True)
         elif status == "finished":
-            print("[youtube] Download concluÃ­do. Finalizando arquivo...", flush=True)
+            print("[youtube] Download concluído. Finalizando arquivo...", flush=True)
 
     options = {
         "format": (
@@ -1905,7 +1905,7 @@ def youtube_import(
                 pass
         raise HTTPException(
             status_code=400,
-            detail="NÃ£o foi possÃ­vel importar este vÃ­deo do YouTube. Tente outro vÃ­deo ou envie o arquivo.",
+            detail="Não foi possível importar este vídeo do YouTube. Tente outro vídeo ou envie o arquivo.",
         )
 
     candidates = []
@@ -1918,7 +1918,7 @@ def youtube_import(
         candidates.append(candidate)
 
     if not candidates:
-        raise HTTPException(status_code=500, detail="O YouTube terminou, mas o arquivo final nÃ£o foi encontrado.")
+        raise HTTPException(status_code=500, detail="O YouTube terminou, mas o arquivo final não foi encontrado.")
 
     target = max(candidates, key=lambda p: p.stat().st_size)
 
@@ -1928,7 +1928,7 @@ def youtube_import(
         "filename": target.name,
         "size_bytes": target.stat().st_size,
         "youtube_id": info.get("id"),
-        "title": info.get("title") or "VÃ­deo do YouTube",
+        "title": info.get("title") or "Vídeo do YouTube",
         "duration": info.get("duration"),
         "thumbnail": info.get("thumbnail"),
         "channel": info.get("channel") or info.get("uploader"),
@@ -2059,7 +2059,7 @@ def user_plan_info(user_id: str):
 
 def free_cortaai_watermark_filter(work: Path, width: int, height: int) -> str:
     text_file = work / "cortaai_free_watermark.txt"
-    text_file.write_text("CortaAI â€¢ Feito com CortaAI", encoding="utf-8")
+    text_file.write_text("CortaAI • Feito com CortaAI", encoding="utf-8")
 
     font_file = Path(r"C:\Windows\Fonts\arialbd.ttf")
     if not font_file.exists():
@@ -2108,7 +2108,7 @@ def editor_render(
     )
     video = video_result.data
     if not video:
-        raise HTTPException(status_code=404, detail="VÃ­deo original nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Vídeo original não encontrado.")
 
     work = Path(tempfile.mkdtemp(prefix="cortaai_editor_"))
     try:
@@ -2458,7 +2458,7 @@ def _cortaai_remove_storage_paths(
             sb.storage.from_(bucket).remove(batch)
             removed += len(batch)
         except Exception as exc:
-            # Tenta individualmente para que um arquivo ausente nao impeÃ§a
+            # Tenta individualmente para que um arquivo ausente nao impeça
             # a limpeza dos demais.
             for path in batch:
                 try:
@@ -2510,7 +2510,7 @@ def delete_project_complete(
     )
 
     if not projects:
-        raise HTTPException(status_code=404, detail="Projeto nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Projeto não encontrado.")
 
     project = projects[0]
     busy_statuses = {
@@ -2538,7 +2538,7 @@ def delete_project_complete(
     ):
         raise HTTPException(
             status_code=409,
-            detail="Este projeto ainda estÃ¡ sendo processado. Aguarde terminar antes de excluir.",
+            detail="Este projeto ainda está sendo processado. Aguarde terminar antes de excluir.",
         )
 
     schedules = load_schedules()
@@ -2550,7 +2550,7 @@ def delete_project_complete(
     if any(str(row.get("status") or "").lower() == "publishing" for row in project_schedules):
         raise HTTPException(
             status_code=409,
-            detail="Existe uma publicaÃ§Ã£o em andamento neste projeto. Aguarde terminar antes de excluir.",
+            detail="Existe uma publicação em andamento neste projeto. Aguarde terminar antes de excluir.",
         )
 
     videos = (
@@ -2694,16 +2694,16 @@ def schedules_create(
     clip = get_clip_for_user(payload.clip_id, user_id)
 
     if str(clip.get("project_id")) != str(payload.project_id):
-        raise HTTPException(status_code=400, detail="O corte nÃ£o pertence a este projeto.")
+        raise HTTPException(status_code=400, detail="O corte não pertence a este projeto.")
 
     platform = payload.platform.strip().lower()
     if platform not in ("tiktok", "instagram", "youtube"):
-        raise HTTPException(status_code=400, detail="Plataforma invÃ¡lida.")
+        raise HTTPException(status_code=400, detail="Plataforma inválida.")
 
     try:
         scheduled = parse_iso(payload.scheduled_at)
     except Exception:
-        raise HTTPException(status_code=400, detail="Data de agendamento invÃ¡lida.")
+        raise HTTPException(status_code=400, detail="Data de agendamento inválida.")
 
     item = {
         "id": uuid.uuid4().hex,
@@ -2740,7 +2740,7 @@ def schedules_delete(
         if not (row.get("id") == schedule_id and row.get("user_id") == user_id)
     ]
     if len(items) == before:
-        raise HTTPException(status_code=404, detail="Agendamento nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Agendamento não encontrado.")
     save_schedules(items)
     return {"ok": True}
 
@@ -2756,7 +2756,7 @@ def schedules_run(
         None,
     )
     if not item:
-        raise HTTPException(status_code=404, detail="Agendamento nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Agendamento não encontrado.")
 
     result = process_schedule_by_id(schedule_id)
     return {"item": result}
@@ -2777,7 +2777,7 @@ def get_video_for_user(video_id: str, user_id: str):
     )
     rows = result.data or []
     if not rows:
-        raise HTTPException(status_code=404, detail="VÃ­deo nÃ£o encontrado.")
+        raise HTTPException(status_code=404, detail="Vídeo não encontrado.")
     return rows[0]
 
 
@@ -2810,7 +2810,7 @@ def preview_source_for_video(video: dict) -> Path:
             video.get("project_id"),
         )
         if not source.exists():
-            raise HTTPException(status_code=404, detail="Arquivo de vÃ­deo nÃ£o encontrado no servidor.")
+            raise HTTPException(status_code=404, detail="Arquivo de vídeo não encontrado no servidor.")
         return source
 
     original_name = safe_name(video.get("original_filename") or "video.mp4")
@@ -2829,7 +2829,7 @@ def preview_source_for_video(video: dict) -> Path:
             download_storage("original-videos", storage_path, target)
         except Exception as exc:
             target.unlink(missing_ok=True)
-            raise HTTPException(status_code=500, detail=f"NÃ£o foi possÃ­vel preparar o preview: {exc}")
+            raise HTTPException(status_code=500, detail=f"Não foi possível preparar o preview: {exc}")
 
     return target
 
@@ -2876,7 +2876,7 @@ def video_preview(
         row = dict(_preview_tokens.get(token) or {})
 
     if not row or row.get("video_id") != str(video_id):
-        raise HTTPException(status_code=401, detail="Preview expirado. Atualize a pÃ¡gina.")
+        raise HTTPException(status_code=401, detail="Preview expirado. Atualize a página.")
 
     video = get_video_for_user(video_id, str(row.get("user_id")))
     source = preview_source_for_video(video)
@@ -2903,7 +2903,7 @@ def video_storyboard(
 
     duration = float(video.get("duration") or 0) or probe_video_duration(source)
     if duration <= 0:
-        raise HTTPException(status_code=400, detail="NÃ£o foi possÃ­vel identificar a duraÃ§Ã£o do vÃ­deo.")
+        raise HTTPException(status_code=400, detail="Não foi possível identificar a duração do vídeo.")
 
     if not video.get("duration"):
         try:
@@ -2943,7 +2943,7 @@ def video_storyboard(
 
         if result.returncode != 0:
             print("[storyboard]", result.stdout[-4000:], flush=True)
-            raise HTTPException(status_code=500, detail="NÃ£o foi possÃ­vel gerar os frames da timeline.")
+            raise HTTPException(status_code=500, detail="Não foi possível gerar os frames da timeline.")
 
         paths = sorted(work.glob("frame_*.jpg"))[:count]
         frames = []

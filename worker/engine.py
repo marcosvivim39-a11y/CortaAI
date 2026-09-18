@@ -923,7 +923,7 @@ def transcribe(video_path, job_id, timeline_offset=0.0):
         job_id,
         status="transcribing",
         progress=20,
-        current_step="Preparando transcriÃƒÂ§ÃƒÂ£o do trecho selecionado",
+        current_step="Preparando transcrição do trecho selecionado",
     )
 
     model = ensure_model()
@@ -932,7 +932,7 @@ def transcribe(video_path, job_id, timeline_offset=0.0):
         job_id,
         status="transcribing",
         progress=21,
-        current_step="Whisper carregado. Iniciando transcriÃƒÂ§ÃƒÂ£o",
+        current_step="Whisper carregado. Iniciando transcrição",
     )
 
     segments, info = model.transcribe(
@@ -983,7 +983,7 @@ def transcribe(video_path, job_id, timeline_offset=0.0):
         job_id,
         status="transcribing",
         progress=44,
-        current_step="TranscriÃƒÂ§ÃƒÂ£o do trecho concluÃƒÂ­da",
+        current_step="Transcrição do trecho concluída",
     )
 
     return out
@@ -1030,7 +1030,7 @@ def build_audio_energy_profile(wav_path, timeline_offset=0.0, window_seconds=1.5
                 })
                 cursor += window_seconds
     except Exception as exc:
-        print(f"[engine] Energia de ÃƒÂ¡udio indisponÃƒÂ­vel: {exc}", flush=True)
+        print(f"[engine] Energia de áudio indisponível: {exc}", flush=True)
         return []
 
     if not profile:
@@ -1096,8 +1096,8 @@ FUNNY_WORDS = {
 }
 
 CONTINUATION_STARTS = {
-    "e", "mas", "ai", "aÃƒÂ­", "entao", "entÃƒÂ£o", "isso", "ele", "ela",
-    "porque", "so", "sÃƒÂ³", "tambem", "tambÃƒÂ©m", "tipo", "daÃƒÂ­",
+    "e", "mas", "ai", "aí", "entao", "então", "isso", "ele", "ela",
+    "porque", "so", "só", "tambem", "também", "tipo", "daí",
 }
 
 
@@ -1173,7 +1173,7 @@ def candidate_from_anchor(segments, anchor_index, target_duration, range_start, 
             break
         start_idx -= 1
 
-    # Evita comeÃƒÂ§ar no meio de uma resposta quando hÃƒÂ¡ contexto imediatamente antes.
+    # Evita começar no meio de uma resposta quando há contexto imediatamente antes.
     while start_idx > 0 and starts_like_continuation(segments[start_idx]["text"]):
         previous = segments[start_idx - 1]
         if float(anchor["start"]) - float(previous["start"]) > context_before + 6.0:
@@ -1231,7 +1231,7 @@ def candidate_from_anchor(segments, anchor_index, target_duration, range_start, 
     density_bonus = min(10.0, density * 2.2)
     voice_energy_bonus = audio_energy_score(energy_profile or [], start, end)
 
-    # Um arco simples: conflito/pergunta no inÃƒÂ­cio + explicaÃƒÂ§ÃƒÂ£o/resultado no fim.
+    # Um arco simples: conflito/pergunta no início + explicação/resultado no fim.
     first_half = normalize_text(" ".join(seg["text"] for seg in selected_segments[:max(1, len(selected_segments)//2)]))
     second_half = normalize_text(" ".join(seg["text"] for seg in selected_segments[max(1, len(selected_segments)//2):]))
     has_setup = word_hits(first_half, CONFLICT_WORDS | HOOK_WORDS | SURPRISE_WORDS) > 0
@@ -1335,7 +1335,7 @@ def select_best(segments, count, target_duration, range_start, range_end, mode="
     chosen = []
     min_gap = min(8.0, max(2.0, target_duration * 0.08))
 
-    # Primeira passada: eventos bem separados e sem sobreposiÃƒÂ§ÃƒÂ£o relevante.
+    # Primeira passada: eventos bem separados e sem sobreposição relevante.
     for candidate in candidates:
         if all(
             overlap_ratio(candidate, existing) < 0.12
@@ -1346,7 +1346,7 @@ def select_best(segments, count, target_duration, range_start, range_end, mode="
             if len(chosen) >= count:
                 break
 
-    # Segunda passada: relaxa a distÃƒÂ¢ncia, mas continua evitando cortes repetidos.
+    # Segunda passada: relaxa a distância, mas continua evitando cortes repetidos.
     if len(chosen) < count:
         for candidate in candidates:
             if candidate in chosen:
@@ -1356,9 +1356,9 @@ def select_best(segments, count, target_duration, range_start, range_end, mode="
                 if len(chosen) >= count:
                     break
 
-    # Se o trecho tiver poucos picos, usa ÃƒÂ¢ncoras distribuÃƒÂ­das da prÃƒÂ³pria fala,
+    # Se o trecho tiver poucos picos, usa âncoras distribuídas da própria fala,
     # sempre montando uma janela coerente ao redor do segmento em vez de fatiar
-    # o vÃƒÂ­deo em blocos contÃƒÂ­nuos.
+    # o vídeo em blocos contínuos.
     if len(chosen) < count and relevant:
         wanted = count - len(chosen)
         for index in range(wanted * 3):
@@ -1382,8 +1382,8 @@ def select_best(segments, count, target_duration, range_start, range_end, mode="
 
     chosen = chosen[:count]
 
-    # A seleÃƒÂ§ÃƒÂ£o ÃƒÂ© feita por interesse; a entrega ÃƒÂ© cronolÃƒÂ³gica para manter a
-    # sequÃƒÂªncia dos acontecimentos compreensÃƒÂ­vel para o usuÃƒÂ¡rio.
+    # A seleção é feita por interesse; a entrega é cronológica para manter a
+    # sequência dos acontecimentos compreensível para o usuário.
     chosen.sort(key=lambda row: row["start"])
     return chosen
 
@@ -1772,11 +1772,11 @@ def process_job(job):
     if not credits_unlimited:
         if credits_balance <= 0:
             raise RuntimeError(
-                "VocÃª nÃ£o possui crÃ©ditos disponÃ­veis para gerar cortes."
+                "Você não possui créditos disponíveis para gerar cortes."
             )
 
-        # Se o usuÃ¡rio pediu mais cortes do que possui em crÃ©ditos,
-        # reduz automaticamente para o saldo disponÃ­vel.
+        # Se o usuário pediu mais cortes do que possui em créditos,
+        # reduz automaticamente para o saldo disponível.
         if requested_clips > credits_balance:
             print(
                 f"[credits] Solicitados {requested_clips} cortes, "
@@ -1788,9 +1788,9 @@ def process_job(job):
 
 
     # ---------------------------------------------------------
-    # CortaAI - mÃ¡ximo de 2 processamentos no plano Free
-    # Conta processamentos concluÃ­dos do usuÃ¡rio.
-    # Owner / Unlimited sÃ£o isentos.
+    # CortaAI - máximo de 2 processamentos no plano Free
+    # Conta processamentos concluídos do usuário.
+    # Owner / Unlimited são isentos.
     # ---------------------------------------------------------
 
     clips_count = requested_clips
@@ -1802,12 +1802,12 @@ def process_job(job):
     requested_end = settings.get("analysis_end")
 
     print(f"\n[engine] Job {job_id} iniciado.", flush=True)
-    update_job(job_id, status="preparing", progress=5, current_step="Baixando vÃƒÂ­deo")
+    update_job(job_id, status="preparing", progress=5, current_step="Baixando vídeo")
     update_project(project_id, "processing")
 
     v = sb.table("videos").select("*").eq("id", video_id).single().execute().data
     if not v:
-        raise RuntimeError("Registro do vÃƒÂ­deo nÃƒÂ£o encontrado.")
+        raise RuntimeError("Registro do vídeo não encontrado.")
 
     if (
         str(v.get("user_id")) != str(user_id)
@@ -1838,7 +1838,7 @@ def process_job(job):
                 project_id,
             )
             if not local_source.exists():
-                raise RuntimeError(f"VÃƒÂ­deo local nÃƒÂ£o encontrado: {local_source}")
+                raise RuntimeError(f"Vídeo local não encontrado: {local_source}")
             src = local_source
             hybrid_source = local_source
             print(f"[engine] Fonte local direta: {src}", flush=True)
@@ -1855,14 +1855,14 @@ def process_job(job):
 
         total_duration = duration_seconds(src)
 
-        # Salva a duraÃ§Ã£o real antes de validar o plano.
+        # Salva a duração real antes de validar o plano.
         sb.table("videos").update(
             {"duration": total_duration}
         ).eq("id", video_id).execute()
 
         # ---------------------------------------------------------
-        # CortaAI - limite de duraÃ§Ã£o do plano Free
-        # Owner / Unlimited sÃ£o isentos.
+        # CortaAI - limite de duração do plano Free
+        # Owner / Unlimited são isentos.
         # ---------------------------------------------------------
 
         # CortaAI - sem limite fixo de duracao do video por plano.
@@ -1880,7 +1880,7 @@ def process_job(job):
             analysis_end = max(analysis_start + 0.25, min(float(requested_end), total_duration))
 
         if analysis_end - analysis_start < 3.0:
-            raise RuntimeError("O trecho selecionado ÃƒÂ© curto demais para anÃƒÂ¡lise.")
+            raise RuntimeError("O trecho selecionado é curto demais para análise.")
 
         analysis_audio = work / "analysis_selected.wav"
         update_job(
@@ -1888,7 +1888,7 @@ def process_job(job):
             status="preparing",
             progress=14,
             current_step=(
-                f"Preparando trecho {analysis_start/60:.1f}Ã¢â‚¬â€œ{analysis_end/60:.1f} min"
+                f"Preparando trecho {analysis_start/60:.1f}–{analysis_end/60:.1f} min"
             ),
         )
         extract_analysis_audio(src, analysis_audio, analysis_start, analysis_end)
@@ -1905,7 +1905,7 @@ def process_job(job):
             job_id,
             status="analyzing",
             progress=45,
-            current_step="Analisando contexto, hooks, emoÃƒÂ§ÃƒÂ£o e conclusÃƒÂ£o",
+            current_step="Analisando contexto, hooks, emoção e conclusão",
         )
         ai_state = semantic_ai_status()
         if ai_state.get("enabled"):
@@ -1929,10 +1929,10 @@ def process_job(job):
             job_id,
             status="analyzing",
             progress=49,
-            current_step="Momentos distintos selecionados em ordem cronolÃƒÂ³gica",
+            current_step="Momentos distintos selecionados em ordem cronológica",
         )
         if not selected:
-            raise RuntimeError("NÃƒÂ£o foi possÃƒÂ­vel selecionar cortes.")
+            raise RuntimeError("Não foi possível selecionar cortes.")
 
         cuts_dir = (
             CUTS_DIR
@@ -2211,9 +2211,9 @@ def process_job(job):
             current_step="Finalizando arquivos e metadados",
         )
         # ---------------------------------------------------------
-        # CortaAI - 1 corte gerado = 1 crÃ©dito
-        # A RPC Ã© idempotente por job_id:
-        # se o mesmo job rodar novamente, nÃ£o cobra duas vezes.
+        # CortaAI - 1 corte gerado = 1 crédito
+        # A RPC é idempotente por job_id:
+        # se o mesmo job rodar novamente, não cobra duas vezes.
         # ---------------------------------------------------------
         credits_to_charge = len(selected)
 
@@ -2221,7 +2221,7 @@ def process_job(job):
             job_id,
             status="rendering",
             progress=98,
-            current_step=f"Confirmando {credits_to_charge} crÃ©dito(s)",
+            current_step=f"Confirmando {credits_to_charge} crédito(s)",
         )
 
         charge_response = sb.rpc(
@@ -2253,11 +2253,11 @@ def process_job(job):
             job_id,
             status="completed",
             progress=100,
-            current_step="ConcluÃƒÂ­do",
+            current_step="Concluído",
             completed_at=now_iso(),
             error_message=None,
         )
-        print(f"[engine] Job {job_id} concluÃƒÂ­do.", flush=True)
+        print(f"[engine] Job {job_id} concluído.", flush=True)
 
     finally:
         shutil.rmtree(work, ignore_errors=True)
