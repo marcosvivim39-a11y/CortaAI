@@ -3103,7 +3103,20 @@ def admin_maintenance_overview(
 
     recent_errors = []
 
-    for row in failed_rows[:10]:
+    now_utc = _datetime.now(_timezone.utc)
+
+    recent_failed_rows = []
+    for row in failed_rows:
+        raw_date = row.get("updated_at") or row.get("created_at")
+        try:
+            dt = _datetime.fromisoformat(str(raw_date).replace("Z", "+00:00"))
+            age_hours = (now_utc - dt).total_seconds() / 3600
+            if age_hours <= 48:
+                recent_failed_rows.append(row)
+        except Exception:
+            continue
+
+    for row in recent_failed_rows[:10]:
         recent_errors.append({
             "id": str(row.get("id") or ""),
             "project_id": row.get("project_id"),
