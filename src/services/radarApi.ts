@@ -68,6 +68,8 @@ export interface RadarSettings {
   region: string
   youtube_enabled: boolean
   youtube_popular_limit: number
+  min_items_per_category: number
+  youtube_seed_limit: number
 }
 
 export interface RadarStatusPayload {
@@ -80,6 +82,8 @@ export interface RadarStatusPayload {
     topics_found?: number
     items_added?: number
     youtube_items_added?: number
+    youtube_seed_items_added?: number
+    youtube_seed_queries?: number
     items_active?: number
     items_removed?: number
     curator?: string
