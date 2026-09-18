@@ -143,7 +143,12 @@ export async function cleanupRadar() {
 }
 
 export async function markRadarItemUsed(itemId: string) {
-  return api<{ ok: boolean; item: RadarItem }>(`/radar/items/${encodeURIComponent(itemId)}/use`, { method: 'POST' })
+  return api<{
+    ok: boolean
+    item: RadarItem | null
+    already_missing?: boolean
+    message?: string
+  }>(`/radar/items/${encodeURIComponent(itemId)}/use`, { method: 'POST' })
 }
 
 export async function updateRadarSettings(input: Partial<RadarSettings>) {
