@@ -16,7 +16,45 @@ if (Test-Path $PrimaryPython) {
     throw "Python do worker não encontrado. Esperado em $PrimaryPython ou $FallbackPython"
 }
 
-if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) { throw "FFmpeg não está disponível no PATH." }
+if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) {
+    throw "FFmpeg não está disponível no PATH."
+}
+
+function Get-ScopedProcess {
+    param(
+        [Parameter(Mandatory = $true)][string]$Pattern,
+        [Parameter(Mandatory = $true)][string]$Scope
+    )
+
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+        Where-Object {
+            $_.CommandLine -and
+            $_.CommandLine -match $Pattern -and
+            $_.CommandLine -match [regex]::Escape($Scope)
+        } |
+        Select-Object -First 1
+}
+
+function Get-ListeningConnection {
+    param([Parameter(Mandatory = $true)][int]$Port)
+
+    Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+}
+
+function Test-CortaAIHealth {
+    param(
+        [Parameter(Mandatory = $true)][string]$Url,
+        [Parameter(Mandatory = $true)][string]$ExpectedService
+    )
+
+    try {
+        $result = Invoke-RestMethod $Url -TimeoutSec 2
+        return [bool]($result.ok -and $result.service -eq $ExpectedService)
+    } catch {
+        return $false
+    }
+}
 
 Write-Host "==============================================" -ForegroundColor Magenta
 Write-Host " CortaAI - iniciando serviços" -ForegroundColor Magenta
@@ -24,26 +62,39 @@ Write-Host " Projeto: $ProjectDir" -ForegroundColor DarkGray
 Write-Host "==============================================" -ForegroundColor Magenta
 
 Write-Host "[1/4] API local + Timeline + Editor + Agendador..." -ForegroundColor Cyan
-Start-Process powershell -ArgumentList @(
-    "-NoExit",
-    "-ExecutionPolicy", "Bypass",
-    "-Command",
-    "Set-Location '$WorkerDir'; & '$Python' -m uvicorn api:app --host 127.0.0.1 --port 8000"
-)
+
+$ExistingApi = Get-ScopedProcess -Pattern '(?i)uvicorn\s+api:app|uvicorn.*api:app' -Scope $WorkerDir
+$ApiPort = Get-ListeningConnection -Port 8000
+$ApiHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8000/health" -ExpectedService "cortaai-local-api"
+
+if ($ApiHealthy -or $ExistingApi) {
+    $pidText = if ($ExistingApi) { " - PID $($ExistingApi.ProcessId)" } else { "" }
+    Write-Host "[OK] API local já está ativa$pidText" -ForegroundColor Yellow
+} elseif ($ApiPort) {
+    throw "A porta 8000 já está ocupada pelo PID $($ApiPort.OwningProcess), mas não responde como CortaAI. Nada foi finalizado."
+} else {
+    Start-Process powershell -ArgumentList @(
+        "-NoExit",
+        "-ExecutionPolicy", "Bypass",
+        "-Command",
+        "Set-Location '$WorkerDir'; & '$Python' -m uvicorn api:app --host 127.0.0.1 --port 8000"
+    )
+    Write-Host "[OK] API local iniciada na porta 8000." -ForegroundColor Green
+}
 
 Start-Sleep -Seconds 2
 
 Write-Host "[2/4] Radar Viral automático..." -ForegroundColor Cyan
-$ExistingRadar = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-    Where-Object {
-        $_.Name -match '^(python|pythonw)\.exe$' -and
-        $_.CommandLine -match '(?i)radar_api:app' -and
-        $_.CommandLine -match [regex]::Escape($WorkerDir)
-    } |
-    Select-Object -First 1
 
-if ($ExistingRadar) {
-    Write-Host "[OK] Radar Viral já está ativo - PID $($ExistingRadar.ProcessId)" -ForegroundColor Yellow
+$ExistingRadar = Get-ScopedProcess -Pattern '(?i)uvicorn\s+radar_api:app|uvicorn.*radar_api:app' -Scope $WorkerDir
+$RadarPort = Get-ListeningConnection -Port 8001
+$RadarHealthy = Test-CortaAIHealth -Url "http://127.0.0.1:8001/health" -ExpectedService "cortaai-radar"
+
+if ($RadarHealthy -or $ExistingRadar) {
+    $pidText = if ($ExistingRadar) { " - PID $($ExistingRadar.ProcessId)" } else { "" }
+    Write-Host "[OK] Radar Viral já está ativo$pidText" -ForegroundColor Yellow
+} elseif ($RadarPort) {
+    throw "A porta 8001 já está ocupada pelo PID $($RadarPort.OwningProcess), mas não responde como Radar CortaAI. Nada foi finalizado."
 } else {
     Start-Process powershell -ArgumentList @(
         "-NoExit",
@@ -59,14 +110,7 @@ Start-Sleep -Seconds 2
 Write-Host "[3/4] CortaAI Engine + Watchdog..." -ForegroundColor Cyan
 
 $WatchdogScript = Join-Path $WorkerDir "engine_watchdog.ps1"
-
-$ExistingWatchdog = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-    Where-Object {
-        $_.Name -match '^powershell\.exe$' -and
-        $_.CommandLine -match '(?i)engine_watchdog\.ps1' -and
-        $_.CommandLine -match [regex]::Escape($WorkerDir)
-    } |
-    Select-Object -First 1
+$ExistingWatchdog = Get-ScopedProcess -Pattern '(?i)engine_watchdog\.ps1' -Scope $WorkerDir
 
 if ($ExistingWatchdog) {
     Write-Host "[OK] Watchdog do Engine já está ativo - PID $($ExistingWatchdog.ProcessId)" -ForegroundColor Yellow
@@ -82,35 +126,41 @@ if ($ExistingWatchdog) {
 Start-Sleep -Seconds 2
 
 Write-Host "[4/4] CortaAI Web..." -ForegroundColor Cyan
-$WebCommand = @"
+
+$ExistingVite = Get-ScopedProcess -Pattern '(?i)vite(\.js)?|npm\.cmd run dev' -Scope $ProjectDir
+$WebPort = Get-ListeningConnection -Port 5173
+
+if ($ExistingVite) {
+    Write-Host "[OK] CortaAI Web já está ativo - PID $($ExistingVite.ProcessId)" -ForegroundColor Yellow
+} elseif ($WebPort) {
+    throw "A porta 5173 já está ocupada pelo PID $($WebPort.OwningProcess). Nada foi finalizado."
+} else {
+    $WebCommand = @"
 `$env:VITE_CORTAAI_API_URL='/cortaai-api'
 `$env:VITE_CORTAAI_RADAR_API_URL='/cortaai-radar'
 Set-Location '$ProjectDir'
 npm.cmd run dev -- --host 0.0.0.0
 "@
-Start-Process powershell -ArgumentList @(
-    "-NoExit",
-    "-ExecutionPolicy", "Bypass",
-    "-Command", $WebCommand
-)
+
+    Start-Process powershell -ArgumentList @(
+        "-NoExit",
+        "-ExecutionPolicy", "Bypass",
+        "-Command", $WebCommand
+    )
+    Write-Host "[OK] CortaAI Web iniciado na porta 5173." -ForegroundColor Green
+}
 
 Start-Sleep -Seconds 2
 
-try {
-    $health = Invoke-RestMethod "http://127.0.0.1:8000/health" -TimeoutSec 5
-    if ($health.ok) {
-        Write-Host "API local: OK" -ForegroundColor Green
-    }
-} catch {
+if (Test-CortaAIHealth -Url "http://127.0.0.1:8000/health" -ExpectedService "cortaai-local-api") {
+    Write-Host "API local: OK" -ForegroundColor Green
+} else {
     Write-Host "A API ainda está iniciando. Veja a janela da API se houver erro." -ForegroundColor Yellow
 }
 
-try {
-    $radarHealth = Invoke-RestMethod "http://127.0.0.1:8001/health" -TimeoutSec 5
-    if ($radarHealth.ok) {
-        Write-Host "Radar Viral: OK" -ForegroundColor Green
-    }
-} catch {
+if (Test-CortaAIHealth -Url "http://127.0.0.1:8001/health" -ExpectedService "cortaai-radar") {
+    Write-Host "Radar Viral: OK" -ForegroundColor Green
+} else {
     Write-Host "O Radar Viral ainda está iniciando. Veja a janela do Radar se houver erro." -ForegroundColor Yellow
 }
 
