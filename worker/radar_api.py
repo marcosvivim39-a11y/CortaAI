@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 from xml.etree import ElementTree
 
 import requests
@@ -78,6 +79,7 @@ DEFAULT_SETTINGS = {
 GOOGLE_TRENDS_RSS = "https://trends.google.com/trending/rss?geo={region}"
 YOUTUBE_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 YOUTUBE_SEARCH_URL = "https://www.googleapis.com/youtube/v3/search"
+YOUTUBE_PLAYLIST_ITEMS_URL = "https://www.googleapis.com/youtube/v3/playlistItems"
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
 CATEGORY_RULES = {
@@ -346,81 +348,146 @@ def fetch_youtube_popular(api_key: str, region: str, limit: int) -> list[dict]:
 
 
 
-def fetch_youtube_search(
+
+_YOUTUBE_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_YOUTUBE_CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_-]{20,}$")
+
+
+def _youtube_url(value: str):
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    candidate = raw
+    if "://" not in candidate and (
+        candidate.startswith("youtube.com/")
+        or candidate.startswith("www.youtube.com/")
+        or candidate.startswith("m.youtube.com/")
+        or candidate.startswith("youtu.be/")
+    ):
+        candidate = "https://" + candidate
+    if "://" not in candidate:
+        return None
+    try:
+        return urlparse(candidate)
+    except Exception:
+        return None
+
+
+def _youtube_video_id_from_text(value: str) -> str:
+    raw = str(value or "").strip()
+    if _YOUTUBE_VIDEO_ID_RE.fullmatch(raw):
+        return raw
+
+    parsed = _youtube_url(raw)
+    if not parsed:
+        return ""
+
+    host = parsed.netloc.lower().split(":")[0]
+    path = parsed.path.strip("/")
+
+    if host in {"youtu.be", "www.youtu.be"}:
+        candidate = path.split("/", 1)[0]
+        return candidate if _YOUTUBE_VIDEO_ID_RE.fullmatch(candidate) else ""
+
+    if "youtube.com" not in host:
+        return ""
+
+    query = parse_qs(parsed.query)
+    watch_id = str((query.get("v") or [""])[0]).strip()
+    if _YOUTUBE_VIDEO_ID_RE.fullmatch(watch_id):
+        return watch_id
+
+    parts = [part for part in path.split("/") if part]
+    if len(parts) >= 2 and parts[0].lower() in {"shorts", "live", "embed"}:
+        candidate = parts[1]
+        if _YOUTUBE_VIDEO_ID_RE.fullmatch(candidate):
+            return candidate
+
+    return ""
+
+
+def _youtube_playlist_id_from_text(value: str) -> str:
+    parsed = _youtube_url(value)
+    if not parsed or "youtube.com" not in parsed.netloc.lower():
+        return ""
+    query = parse_qs(parsed.query)
+    return str((query.get("list") or [""])[0]).strip()
+
+
+def _youtube_channel_id_from_text(value: str) -> str:
+    raw = str(value or "").strip()
+    if _YOUTUBE_CHANNEL_ID_RE.fullmatch(raw):
+        return raw
+
+    parsed = _youtube_url(raw)
+    if not parsed or "youtube.com" not in parsed.netloc.lower():
+        return ""
+
+    parts = [part for part in parsed.path.split("/") if part]
+    if len(parts) >= 2 and parts[0].lower() == "channel":
+        candidate = parts[1]
+        return candidate if _YOUTUBE_CHANNEL_ID_RE.fullmatch(candidate) else ""
+    return ""
+
+
+def _youtube_handle_from_text(value: str) -> str:
+    raw = str(value or "").strip()
+    if raw.startswith("@") and len(raw) > 1:
+        return raw[1:].strip()
+
+    parsed = _youtube_url(raw)
+    if not parsed or "youtube.com" not in parsed.netloc.lower():
+        return ""
+
+    parts = [part for part in parsed.path.split("/") if part]
+    if parts and parts[0].startswith("@"):
+        return parts[0][1:].strip()
+    return ""
+
+
+def _youtube_details_as_items(
     api_key: str,
+    ids: list[str],
     query: str,
-    region: str,
-    limit: int = 18,
-    expiry_hours: int = 48,
+    expiry_hours: int,
+    rank_offset: int = 0,
 ) -> list[dict]:
-    query = re.sub(r"\s+", " ", str(query or "")).strip()
+    clean_ids = []
+    for video_id in ids:
+        value = str(video_id or "").strip()
+        if value and value not in clean_ids:
+            clean_ids.append(value)
 
-    if len(query) < 2:
+    if not clean_ids:
         return []
 
-    limit = max(1, min(25, int(limit or 18)))
-
-    search_response = requests.get(
-        YOUTUBE_SEARCH_URL,
-        params={
-            "part": "snippet",
-            "q": query,
-            "type": "video",
-            "order": "relevance",
-            "regionCode": region,
-            "relevanceLanguage": "pt",
-            "safeSearch": "moderate",
-            "maxResults": limit,
-            "key": api_key,
-        },
-        timeout=25,
-    )
-    search_response.raise_for_status()
-
-    search_rows = search_response.json().get("items") or []
-
-    ids = []
-    for row in search_rows:
-        video_id = str((row.get("id") or {}).get("videoId") or "").strip()
-        if video_id and video_id not in ids:
-            ids.append(video_id)
-
-    if not ids:
-        return []
-
-    details_response = requests.get(
+    response = requests.get(
         YOUTUBE_VIDEOS_URL,
         params={
             "part": "snippet,statistics,contentDetails",
-            "id": ",".join(ids),
+            "id": ",".join(clean_ids[:50]),
             "key": api_key,
         },
         timeout=25,
     )
-    details_response.raise_for_status()
+    response.raise_for_status()
 
     details = {
         str(row.get("id") or ""): row
-        for row in (details_response.json().get("items") or [])
+        for row in (response.json().get("items") or [])
     }
 
     normalized_query = _normalize(query)
-
     podcast_search = any(
         term in normalized_query
         for term in (
-            "podcast",
-            "podpah",
-            "flow",
-            "inteligencia ltda",
-            "cast",
-            "entrevista",
+            "podcast", "podpah", "flow", "inteligencia ltda",
+            "cast", "entrevista", "mesa", "talk",
         )
     )
 
-    result = []
-
-    for rank, video_id in enumerate(ids, start=1):
+    result: list[dict] = []
+    for index, video_id in enumerate(clean_ids, start=1):
         row = details.get(video_id)
         if not row:
             continue
@@ -429,15 +496,15 @@ def fetch_youtube_search(
         stats = row.get("statistics") or {}
         thumbs = snippet.get("thumbnails") or {}
 
+        title = str(snippet.get("title") or "Vídeo")
+        channel = str(snippet.get("channelTitle") or "YouTube")
         thumbnail = (
             (thumbs.get("maxres") or {}).get("url")
+            or (thumbs.get("standard") or {}).get("url")
             or (thumbs.get("high") or {}).get("url")
             or (thumbs.get("medium") or {}).get("url")
             or ""
         )
-
-        title = str(snippet.get("title") or "V?deo")
-        channel = str(snippet.get("channelTitle") or "YouTube")
 
         category = (
             "podcasts"
@@ -445,28 +512,178 @@ def fetch_youtube_search(
             else classify_category(f"{query} {title} {channel}")
         )
 
-        item = _make_item(
-            title=title,
-            category=category,
-            source_type="youtube",
-            source_id=video_id,
-            source_url=f"https://www.youtube.com/watch?v={video_id}",
-            thumbnail=thumbnail,
-            channel_title=channel,
-            published_at=snippet.get("publishedAt"),
-            views=_safe_int(stats.get("viewCount"), 0),
-            likes=_safe_int(stats.get("likeCount"), 0),
-            comments=_safe_int(stats.get("commentCount"), 0),
-            topic=query,
-            traffic=0,
-            traffic_text="Busca direta",
-            trend_rank=rank,
-            expiry_hours=expiry_hours,
+        result.append(
+            _make_item(
+                title=title,
+                category=category,
+                source_type="youtube",
+                source_id=video_id,
+                source_url=f"https://www.youtube.com/watch?v={video_id}",
+                thumbnail=thumbnail,
+                channel_title=channel,
+                published_at=snippet.get("publishedAt"),
+                views=_safe_int(stats.get("viewCount"), 0),
+                likes=_safe_int(stats.get("likeCount"), 0),
+                comments=_safe_int(stats.get("commentCount"), 0),
+                topic=query or title,
+                traffic=0,
+                traffic_text="Busca direta",
+                trend_rank=max(1, rank_offset + index),
+                expiry_hours=expiry_hours,
+            )
         )
 
-        result.append(item)
+    return result
 
-    result.sort(
+
+def _resolve_youtube_handle(api_key: str, handle: str) -> str:
+    handle = str(handle or "").strip().lstrip("@")
+    if not handle:
+        return ""
+
+    response = requests.get(
+        YOUTUBE_SEARCH_URL,
+        params={
+            "part": "snippet",
+            "q": handle,
+            "type": "channel",
+            "maxResults": 5,
+            "key": api_key,
+        },
+        timeout=25,
+    )
+    response.raise_for_status()
+
+    rows = response.json().get("items") or []
+    if not rows:
+        return ""
+
+    normalized = _normalize(handle)
+    for row in rows:
+        snippet = row.get("snippet") or {}
+        title = _normalize(snippet.get("title") or "")
+        channel_id = str((row.get("id") or {}).get("channelId") or "")
+        if channel_id and normalized in title:
+            return channel_id
+
+    return str((rows[0].get("id") or {}).get("channelId") or "")
+
+
+def fetch_youtube_search(
+    api_key: str,
+    query: str,
+    region: str,
+    limit: int = 24,
+    expiry_hours: int = 48,
+    page_token: str = "",
+) -> dict:
+    query = re.sub(r"\s+", " ", str(query or "")).strip()
+    if len(query) < 2:
+        return {
+            "items": [],
+            "next_page_token": "",
+            "prev_page_token": "",
+            "mode": "search",
+        }
+
+    limit = max(1, min(50, int(limit or 24)))
+    page_token = str(page_token or "").strip()
+
+    # Link ou ID exato: consulta videos.list diretamente.
+    video_id = _youtube_video_id_from_text(query)
+    if video_id:
+        return {
+            "items": _youtube_details_as_items(
+                api_key, [video_id], query, expiry_hours
+            ),
+            "next_page_token": "",
+            "prev_page_token": "",
+            "mode": "video",
+        }
+
+    # Playlist: percorre os vídeos da playlist com paginação.
+    playlist_id = _youtube_playlist_id_from_text(query)
+    if playlist_id:
+        params = {
+            "part": "contentDetails,snippet",
+            "playlistId": playlist_id,
+            "maxResults": limit,
+            "key": api_key,
+        }
+        if page_token:
+            params["pageToken"] = page_token
+
+        response = requests.get(
+            YOUTUBE_PLAYLIST_ITEMS_URL,
+            params=params,
+            timeout=25,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        ids = [
+            str((row.get("contentDetails") or {}).get("videoId") or "")
+            for row in (payload.get("items") or [])
+        ]
+        ids = [value for value in ids if value]
+
+        return {
+            "items": _youtube_details_as_items(
+                api_key, ids, query, expiry_hours
+            ),
+            "next_page_token": str(payload.get("nextPageToken") or ""),
+            "prev_page_token": str(payload.get("prevPageToken") or ""),
+            "mode": "playlist",
+        }
+
+    # Canal exato por /channel/ID ou @handle.
+    channel_id = _youtube_channel_id_from_text(query)
+    handle = _youtube_handle_from_text(query)
+    if not channel_id and handle:
+        channel_id = _resolve_youtube_handle(api_key, handle)
+
+    params = {
+        "part": "snippet",
+        "type": "video",
+        "maxResults": limit,
+        "key": api_key,
+        "safeSearch": "moderate",
+        "videoEmbeddable": "true",
+    }
+
+    if region:
+        params["regionCode"] = region
+
+    if channel_id:
+        params["channelId"] = channel_id
+        params["order"] = "date"
+    else:
+        params["q"] = query
+        params["order"] = "relevance"
+
+    if page_token:
+        params["pageToken"] = page_token
+
+    search_response = requests.get(
+        YOUTUBE_SEARCH_URL,
+        params=params,
+        timeout=25,
+    )
+    search_response.raise_for_status()
+    payload = search_response.json()
+
+    ids = []
+    for row in payload.get("items") or []:
+        candidate = str((row.get("id") or {}).get("videoId") or "").strip()
+        if candidate and candidate not in ids:
+            ids.append(candidate)
+
+    items = _youtube_details_as_items(
+        api_key,
+        ids,
+        query,
+        expiry_hours,
+    )
+    items.sort(
         key=lambda row: (
             int(row.get("viral_score") or 0),
             int(row.get("views") or 0),
@@ -474,7 +691,13 @@ def fetch_youtube_search(
         reverse=True,
     )
 
-    return result
+    return {
+        "items": items,
+        "next_page_token": str(payload.get("nextPageToken") or ""),
+        "prev_page_token": str(payload.get("prevPageToken") or ""),
+        "mode": "channel" if channel_id else "search",
+    }
+
 
 def _match_topic(title: str, topics: list[dict]) -> dict | None:
     title_tokens = _tokens(title)
@@ -840,41 +1063,40 @@ def health():
 
 @app.get("/radar/search")
 def radar_search(
-    q: str = Query(..., min_length=2, max_length=120),
-    limit: int = Query(default=18, ge=1, le=25),
+    q: str = Query(..., min_length=2, max_length=500),
+    limit: int = Query(default=24, ge=1, le=50),
+    page_token: str = Query(default="", max_length=500),
     authorization: str | None = Header(default=None),
 ):
     _get_user_id(authorization)
-
     settings = load_settings()
-
     api_key = _env("YOUTUBE_DATA_API_KEY")
 
     if not api_key:
         raise HTTPException(
             status_code=503,
-            detail="YOUTUBE_DATA_API_KEY nao configurada no Radar.",
+            detail="YOUTUBE_DATA_API_KEY não configurada no Radar.",
         )
 
     if not settings.get("youtube_enabled"):
         raise HTTPException(
             status_code=503,
-            detail="Busca do YouTube esta desativada nas configuracoes do Radar.",
+            detail="Busca do YouTube está desativada nas configurações do Radar.",
         )
 
     try:
-        found = fetch_youtube_search(
+        result = fetch_youtube_search(
             api_key=api_key,
             query=q,
             region=settings["region"],
             limit=limit,
             expiry_hours=settings["expiry_hours"],
+            page_token=page_token,
         )
+        found = result.get("items") or []
     except requests.HTTPError as exc:
         detail = str(exc)
-
         response = getattr(exc, "response", None)
-
         if response is not None:
             try:
                 payload = response.json()
@@ -885,7 +1107,6 @@ def radar_search(
                 )
             except Exception:
                 detail = str(response.text or exc)
-
         raise HTTPException(
             status_code=502,
             detail=f"Busca do YouTube falhou: {detail[:400]}",
@@ -896,47 +1117,37 @@ def radar_search(
             detail=f"Falha de rede ao pesquisar no YouTube: {exc}",
         )
 
+    # Persiste os resultados encontrados na biblioteca, sem duplicar vídeos.
     existing = load_items()
-
     found_keys = {
         str(row.get("dedupe_key") or "")
         for row in found
     }
-
     active_existing = [
-        row
-        for row in existing
+        row for row in existing
         if row.get("status") != "used"
         and str(row.get("dedupe_key") or "") not in found_keys
     ]
-
     used_existing = [
-        row
-        for row in existing
+        row for row in existing
         if row.get("status") == "used"
         and str(row.get("dedupe_key") or "") not in found_keys
     ]
 
-    # Resultados pesquisados ficam no inicio e sao persistidos,
-    # permitindo Visualizar / Importar e achar cortes normalmente.
-    active_limit = max(
-        settings["max_active_items"],
-        len(found),
-    )
-
-    merged = (
-        (found + active_existing)[:active_limit]
-        + used_existing[-100:]
-    )
-
-    save_items(merged)
+    merged_active = (found + active_existing)[:settings["max_active_items"]]
+    save_items(merged_active + used_existing[-100:])
 
     return {
         "ok": True,
         "query": q,
         "items": found,
         "total": len(found),
+        "next_page_token": result.get("next_page_token") or "",
+        "prev_page_token": result.get("prev_page_token") or "",
+        "has_more": bool(result.get("next_page_token")),
+        "mode": result.get("mode") or "search",
     }
+
 
 @app.get("/radar/items")
 def radar_items(
