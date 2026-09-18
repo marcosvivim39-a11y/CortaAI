@@ -108,20 +108,30 @@ export async function getRadarStatus() {
 }
 
 
-export async function searchRadarYoutube(query: string, limit = 18) {
+export interface RadarSearchResult {
+  ok: boolean
+  query: string
+  items: RadarItem[]
+  total: number
+  next_page_token: string
+  prev_page_token: string
+  has_more: boolean
+  mode: 'video' | 'playlist' | 'channel' | 'search' | string
+}
+
+export async function searchRadarYoutube(
+  query: string,
+  limit = 24,
+  pageToken = '',
+) {
   const params = new URLSearchParams({
     q: query.trim(),
     limit: String(limit),
   })
 
-  const data = await api<{
-    ok: boolean
-    query: string
-    items: RadarItem[]
-    total: number
-  }>(`/radar/search?${params.toString()}`)
+  if (pageToken) params.set('page_token', pageToken)
 
-  return data.items || []
+  return api<RadarSearchResult>(`/radar/search?${params.toString()}`)
 }
 
 export async function runRadarNow() {
