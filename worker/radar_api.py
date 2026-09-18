@@ -1197,6 +1197,7 @@ def use_item(item_id: str, authorization: str | None = Header(default=None)):
     _get_user_id(authorization)
     items = load_items()
     selected = None
+
     for item in items:
         if str(item.get("id")) == item_id:
             item["status"] = "used"
@@ -1204,10 +1205,25 @@ def use_item(item_id: str, authorization: str | None = Header(default=None)):
             item["updated_at"] = _iso()
             selected = item
             break
+
+    # Esta rota é apenas bookkeeping do Radar.
+    # A varredura automática pode renovar a biblioteca enquanto um vídeo
+    # está sendo importado/processado. Nesse caso, marcar como usado deve
+    # ser idempotente e nunca cancelar o fluxo principal do CortaAI.
     if not selected:
-        raise HTTPException(status_code=404, detail="Item do Radar não encontrado.")
+        return {
+            "ok": True,
+            "item": None,
+            "already_missing": True,
+            "message": "Item já não estava mais na biblioteca do Radar.",
+        }
+
     save_items(items)
-    return {"ok": True, "item": selected}
+    return {
+        "ok": True,
+        "item": selected,
+        "already_missing": False,
+    }
 
 
 @app.post("/radar/run")
