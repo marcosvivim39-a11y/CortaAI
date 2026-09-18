@@ -6,6 +6,9 @@ on:
       - work/radar-viral-premium-20260917
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -30,5 +33,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Validate Radar Python syntax
-        run: python -m py_compile worker/radar_api.py
+      - name: Validate Python syntax
+        run: |
+          python -m py_compile worker/api.py
+          python -m py_compile worker/engine.py
+          python -m py_compile worker/radar_api.py
+          python -m py_compile worker/semantic_ai.py
+          python -m py_compile worker/trend_ai.py
+          python -m py_compile worker/smart_reframe.py
