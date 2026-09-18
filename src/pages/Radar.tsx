@@ -300,7 +300,16 @@ export default function Radar() {
         settings: RADAR_DEFAULT_SETTINGS,
       })
 
-      await markRadarItemUsed(item.id)
+      // Marcar o item como usado é apenas bookkeeping do Radar.
+      // A biblioteca automática pode renovar/remover o item enquanto um vídeo
+      // longo está sendo importado; isso nunca deve cancelar um projeto/job
+      // que já foi criado com sucesso.
+      try {
+        await markRadarItemUsed(item.id)
+      } catch (markError) {
+        console.warn('[radar] Item já não estava mais na biblioteca ao finalizar a importação.', markError)
+      }
+
       setSelected(null)
       nav(`/projects/${project.id}/processing`)
     } catch (err: any) {
