@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $ProjectDir = $PSScriptRoot
 $WorkerDir = Join-Path $ProjectDir "worker"
