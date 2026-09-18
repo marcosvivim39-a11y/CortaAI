@@ -126,6 +126,7 @@ export default function Radar() {
   const [sort, setSort] = useState('hot')
   const [search, setSearch] = useState('')
   const [searchedQuery, setSearchedQuery] = useState('')
+  const [nextSearchPage, setNextSearchPage] = useState('')
   const [selected, setSelected] = useState<RadarItem | null>(null)
   const [loading, setLoading] = useState(true)
   const [working, setWorking] = useState(false)
@@ -154,9 +155,10 @@ export default function Radar() {
   }, [load])
 
   useEffect(() => {
+    if (searchedQuery) return
     const timer = window.setInterval(() => load(true), 60_000)
     return () => window.clearInterval(timer)
-  }, [load])
+  }, [load, searchedQuery])
 
   const visibleItems = items
 
@@ -166,30 +168,48 @@ export default function Radar() {
     return counts
   }, [items])
 
-  async function searchYoutube() {
+  async function searchYoutube(pageToken = '', append = false) {
     const term = search.trim()
 
     if (term.length < 2) {
-      setError('Digite pelo menos 2 caracteres para pesquisar.')
+      setError('Digite pelo menos 2 caracteres, um ID ou um link do YouTube.')
       return
     }
 
     setWorking(true)
     setError('')
-    setNotice(`Procurando "${term}" no YouTube...`)
+    setNotice(append ? 'Carregando mais resultados...' : `Procurando "${term}" no YouTube...`)
 
     try {
-      const result = await searchRadarYoutube(term, 18)
-      setItems(result)
-      setSearchedQuery(term)
+      const result = await searchRadarYoutube(term, 24, pageToken)
 
-      if (result.length) {
-        setNotice(`${result.length} v?deo(s) encontrados para "${term}".`)
-      } else {
-        setNotice(`Nenhum v?deo encontrado para "${term}".`)
-      }
+      setItems(current => {
+        const combined = append ? [...current, ...result.items] : result.items
+        const seen = new Set<string>()
+        return combined.filter(item => {
+          const key = item.source_id || item.source_url || item.id
+          if (seen.has(key)) return false
+          seen.add(key)
+          return true
+        })
+      })
+
+      setSearchedQuery(term)
+      setNextSearchPage(result.next_page_token || '')
+
+      const label =
+        result.mode === 'video' ? 'Vídeo encontrado' :
+        result.mode === 'playlist' ? 'Playlist carregada' :
+        result.mode === 'channel' ? 'Canal encontrado' :
+        'Busca concluída'
+
+      setNotice(
+        result.items.length
+          ? `${label}: ${result.items.length} resultado(s)${result.has_more ? ' — há mais disponíveis.' : '.'}`
+          : `Nenhum vídeo encontrado para "${term}".`
+      )
     } catch (err: any) {
-      setError(err?.message || 'N?o foi poss?vel pesquisar no YouTube.')
+      setError(err?.message || 'Não foi possível pesquisar no YouTube.')
       setNotice('')
     } finally {
       setWorking(false)
@@ -324,7 +344,7 @@ export default function Radar() {
                 void searchYoutube()
               }
             }}
-            placeholder="Ex.: Flow Podcast, Podpah, futebol, games..."
+            placeholder="Vídeo, canal, podcast, assunto ou link do YouTube..."
           />
           <button
             type="button"
@@ -344,7 +364,12 @@ export default function Radar() {
             </button>
           ))}
         </div>
-        <button className="radar-refresh" onClick={() => load()} disabled={loading || working} title="Atualizar tela">
+        <button
+          className="radar-refresh"
+          onClick={() => searchedQuery ? void searchYoutube('', false) : void load()}
+          disabled={loading || working}
+          title={searchedQuery ? 'Refazer busca' : 'Atualizar tela'}
+        >
           <RefreshCw size={17} className={loading ? 'spin' : ''} />
         </button>
       </section>
@@ -355,6 +380,7 @@ export default function Radar() {
           return (
             <button key={item.key} className={category === item.key ? 'active' : ''} onClick={() => {
               setSearchedQuery('')
+              setNextSearchPage('')
               setSearch('')
               setCategory(item.key)
             }}>
@@ -392,10 +418,26 @@ export default function Radar() {
 
       <div className="radar-section-heading">
         <div>
-          <span className="radar-section-kicker"><Flame size={15} /> Radar automático</span>
-          <h2>{category === 'todos' ? 'O que está subindo agora' : categoryLabel(category)}</h2>
+          <span className="radar-section-kicker"><Flame size={15} /> {searchedQuery ? 'Busca no YouTube' : 'Radar automático'}</span>
+          <h2>{searchedQuery ? `Resultados para "${searchedQuery}"` : (category === 'todos' ? 'O que está subindo agora' : categoryLabel(category))}</h2>
         </div>
-        <span>{visibleItems.length} resultado(s)</span>
+        <div className="radar-heading-actions">
+          <span>{visibleItems.length} resultado(s)</span>
+          {searchedQuery && (
+            <button
+              type="button"
+              className="radar-back-library"
+              onClick={() => {
+                setSearchedQuery('')
+                setNextSearchPage('')
+                setSearch('')
+                void load()
+              }}
+            >
+              Voltar ao Em Alta
+            </button>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -441,6 +483,19 @@ export default function Radar() {
             </article>
           ))}
         </section>
+      )}
+
+      {searchedQuery && nextSearchPage && !loading && (
+        <div className="radar-search-more">
+          <button
+            type="button"
+            onClick={() => void searchYoutube(nextSearchPage, true)}
+            disabled={working}
+          >
+            {working ? <LoaderCircle size={16} className="spin" /> : <RefreshCw size={16} />}
+            Carregar mais resultados
+          </button>
+        </div>
       )}
 
       {selected && (
