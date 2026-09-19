@@ -1737,11 +1737,6 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
         "merge_output_format": "mp4",
         "outtmpl": output_template,
         "noplaylist": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["mweb"],
-            },
-        },
         "js_runtimes": {
             "node": {},
         },
@@ -1904,11 +1899,6 @@ def youtube_info(
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["mweb"],
-            },
-        },
         "js_runtimes": {
             "node": {},
         },
@@ -1976,11 +1966,6 @@ def youtube_import(
         "merge_output_format": "mp4",
         "outtmpl": output_template,
         "noplaylist": True,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["mweb"],
-            },
-        },
         "js_runtimes": {
             "node": {},
         },
