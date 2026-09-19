@@ -1476,6 +1476,15 @@ def worker_status(authorization: str | None = Header(default=None)):
         "last_seen_seconds": None,
     }
 
+    serverless_engine = os.getenv("CORTAAI_SERVERLESS_ENGINE", "").strip().lower()
+    if serverless_engine in {"1", "true", "yes", "on"}:
+        return {
+            "online": True,
+            "state": "serverless",
+            "busy": False,
+            "last_seen_seconds": 0,
+        }
+
     try:
         if not ENGINE_STATUS_FILE.exists():
             return status
