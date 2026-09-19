@@ -12,7 +12,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import requests
 import yt_dlp
@@ -257,6 +257,50 @@ def validate_youtube_url(url: str) -> str:
         raise HTTPException(status_code=400, detail="Informe um link válido do YouTube.")
 
     return value
+
+
+def youtube_id_from_url(url: str) -> str:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    path_parts = [part for part in parsed.path.split("/") if part]
+
+    if host == "youtu.be" and path_parts:
+        return path_parts[0]
+
+    if host == "youtube.com" or host.endswith(".youtube.com"):
+        query_id = (parse_qs(parsed.query).get("v") or [""])[0].strip()
+        if query_id:
+            return query_id
+
+        if len(path_parts) >= 2 and path_parts[0] in {"shorts", "embed", "live"}:
+            return path_parts[1]
+
+    return ""
+
+
+def youtube_oembed_info(url: str) -> dict | None:
+    try:
+        response = requests.get(
+            "https://www.youtube.com/oembed",
+            params={"url": url, "format": "json"},
+            timeout=15,
+        )
+        if response.status_code != 200:
+            return None
+
+        data = response.json()
+        video_id = youtube_id_from_url(url)
+        return {
+            "id": video_id,
+            "title": data.get("title") or "Vídeo do YouTube",
+            "duration": None,
+            "thumbnail": data.get("thumbnail_url")
+                or (f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None),
+            "channel": data.get("author_name"),
+            "webpage_url": url,
+        }
+    except Exception:
+        return None
 
 
 def get_user_id(authorization: str | None) -> str:
@@ -1949,8 +1993,26 @@ def youtube_info(
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as exc:
-        print(f"[youtube] Falha ao obter informações: {exc}", flush=True)
-        raise HTTPException(status_code=400, detail="Não foi possível carregar esse vídeo do YouTube.")
+        print(f"[youtube] Falha ao obter informações via yt-dlp: {exc}", flush=True)
+
+        # O carregamento da tela não precisa depender da extração do arquivo.
+        # Quando o YouTube bloqueia o extractor no datacenter, tenta apenas os
+        # metadados públicos via oEmbed para manter título/thumb/preview úteis.
+        info = youtube_oembed_info(url)
+
+        if not info:
+            message = str(exc)
+            if "Sign in to confirm you’re not a bot" in message or "Sign in to confirm you're not a bot" in message:
+                detail = (
+                    "O YouTube bloqueou a leitura automática deste vídeo no servidor. "
+                    "Tente outro vídeo ou novamente mais tarde."
+                )
+            elif "Video unavailable" in message:
+                detail = "Este vídeo está indisponível para o servidor do CortaAI."
+            else:
+                detail = "Não foi possível carregar esse vídeo do YouTube."
+
+            raise HTTPException(status_code=400, detail=detail)
 
     if not info:
         raise HTTPException(status_code=400, detail="Vídeo não encontrado.")
