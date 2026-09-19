@@ -31,6 +31,7 @@ image = modal.Image.from_dockerfile(
 COMMON_ENV = {
     "CORTAAI_DATA_DIR": "/data",
     "CORTAAI_RUNTIME_DIR": "/data/runtime",
+    "CORTAAI_SERVERLESS_ENGINE": "1",
     "HF_HOME": "/data/huggingface",
     "WORKER_HEARTBEAT_SECONDS": "30",
 }
