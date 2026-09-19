@@ -223,7 +223,24 @@ def _owned_local_video_path(raw_path, user_id, project_id):
         / str(project_id)
     ).resolve()
 
-    candidate = Path(str(raw_path)).resolve()
+    raw = str(raw_path or "").strip().replace("\\", "/")
+    legacy_prefix = (
+        "D:/CortaAI/videos/"
+        f"{user_id}/{project_id}/"
+    )
+
+    if raw.lower().startswith(legacy_prefix.lower()):
+        relative = raw[len(legacy_prefix):]
+        parts = [part for part in relative.split("/") if part]
+
+        if not parts or any(part in (".", "..") for part in parts):
+            raise RuntimeError(
+                "Caminho local fora da pasta permitida."
+            )
+
+        candidate = root.joinpath(*parts).resolve()
+    else:
+        candidate = Path(str(raw_path)).resolve()
 
     try:
         candidate.relative_to(root)
