@@ -55,6 +55,7 @@ export default function NewProject() {
   const [youtubeInfo, setYoutubeInfo] = useState<YoutubeVideoInfo | null>(null)
   const [youtubeImporting, setYoutubeImporting] = useState(false)
   const [youtubeProgress, setYoutubeProgress] = useState(0)
+  const [youtubeFallbackActive, setYoutubeFallbackActive] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [fileDuration, setFileDuration] = useState(0)
@@ -296,6 +297,7 @@ export default function NewProject() {
     setYoutubeInfo(null)
     setYoutubeImporting(false)
     setYoutubeProgress(0)
+    setYoutubeFallbackActive(false)
     setUploadedProject(null)
     setUploadedVideo(null)
     resetTimeline()
@@ -340,9 +342,13 @@ export default function NewProject() {
     setError('')
     setStatus('Criando projeto...')
 
+    let project: ProjectRow | null = uploadedProject
+
     try {
       const nextProjectName = (youtubeInfo.title || 'Vídeo do YouTube').slice(0, 80)
-      const project = await createProject(nextProjectName)
+      project = project || await createProject(nextProjectName)
+      setUploadedProject(project)
+      setYoutubeFallbackActive(false)
 
       setStatus('Preparando vídeo do YouTube...')
       const imported = await importYoutubeVideo(url, project.id, update => {
@@ -362,11 +368,26 @@ export default function NewProject() {
 
       setUploadedProject(project)
       setUploadedVideo(video)
+      setYoutubeFallbackActive(false)
       setYoutubeMessage('Vídeo importado com sucesso.')
 
       await prepareTimeline(video, Number(imported.duration || youtubeInfo.duration || 0))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível importar o vídeo do YouTube.')
+      const message = e instanceof Error ? e.message : 'Não foi possível importar o vídeo do YouTube.'
+      const blockedByYoutube =
+        message.toLowerCase().includes('verificação anti-bot') ||
+        message.toLowerCase().includes('indisponível para importação pelo servidor')
+
+      if (blockedByYoutube && project) {
+        setUploadedProject(project)
+        setYoutubeFallbackActive(true)
+        setYoutubeMessage(
+          'O YouTube bloqueou a transferência automática no servidor. O link, o vídeo encontrado e o projeto foram preservados. Você pode tentar novamente ou continuar com o arquivo do mesmo vídeo.'
+        )
+        setError('')
+      } else {
+        setError(message)
+      }
       setStatus('')
     } finally {
       setBusy(false)
@@ -382,7 +403,8 @@ export default function NewProject() {
     setStatus('Criando projeto...')
 
     try {
-      const project = await createProject(projectName)
+      const project = uploadedProject || await createProject(projectName)
+      setUploadedProject(project)
       setStatus('Enviando vídeo...')
 
       const storagePath = await uploadOriginalVideo(file, project.id, (percent, loaded) => {
@@ -400,6 +422,7 @@ export default function NewProject() {
 
       setUploadedProject(project)
       setUploadedVideo(video)
+      setYoutubeFallbackActive(false)
       setTimelineVideoUrl(previewUrl)
       if (fileDuration > 0) {
         setTimelineDuration(fileDuration)
@@ -460,7 +483,7 @@ export default function NewProject() {
 
   function chooseNewFile(next: File | null) {
     setFile(next)
-    setUploadedProject(null)
+    if (!youtubeFallbackActive) setUploadedProject(null)
     setUploadedVideo(null)
     setProgress(0)
     setUploaded(0)
@@ -610,6 +633,7 @@ export default function NewProject() {
                         setYoutubeUrl(e.target.value)
                         setYoutubeMessage('')
                         setYoutubeInfo(null)
+                        setYoutubeFallbackActive(false)
                         setUploadedProject(null)
                         setUploadedVideo(null)
                         resetTimeline()
@@ -696,6 +720,24 @@ export default function NewProject() {
             )}
 
             {youtubeMessage && <div className="queue-note">{youtubeMessage}</div>}
+
+            {youtubeFallbackActive && (
+              <div style={{ marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="btn-primary wide"
+                  disabled={busy}
+                  onClick={() => {
+                    setSource('upload')
+                    setError('')
+                    setStatus('')
+                  }}
+                >
+                  Continuar com arquivo deste vídeo
+                </button>
+              </div>
+            )}
+
             {busy && status && !youtubeImporting && <div className="queue-note">{status}</div>}
           </div>
         )}
