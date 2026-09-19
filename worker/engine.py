@@ -52,7 +52,8 @@ WORKER_ID = (
     f"{socket.gethostname()}-{os.getpid()}-"
     f"{uuid.uuid4().hex[:8]}"
 )
-RUNTIME_DIR = ROOT / "runtime"
+_runtime_dir = os.getenv("CORTAAI_RUNTIME_DIR", "").strip()
+RUNTIME_DIR = Path(_runtime_dir) if _runtime_dir else ROOT / "runtime"
 RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 ENGINE_STATUS_FILE = RUNTIME_DIR / "engine_status.json"
 

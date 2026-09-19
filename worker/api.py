@@ -51,7 +51,13 @@ EDITOR_STATES_DIR = DATA_DIR / "editor_states"
 SCHEDULES_DIR = DATA_DIR / "schedules"
 SCHEDULES_FILE = SCHEDULES_DIR / "schedules.json"
 PREVIEW_CACHE_DIR = DATA_DIR / "preview_cache"
-ENGINE_STATUS_FILE = ROOT / "runtime" / "engine_status.json"
+_runtime_dir = os.getenv("CORTAAI_RUNTIME_DIR", "").strip()
+ENGINE_STATUS_FILE = (
+    Path(_runtime_dir) / "engine_status.json"
+    if _runtime_dir
+    else ROOT / "runtime" / "engine_status.json"
+)
+ENGINE_STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
 
 for directory in (VIDEOS_DIR, CUTS_DIR, EDITOR_STATES_DIR, SCHEDULES_DIR, PREVIEW_CACHE_DIR):
     directory.mkdir(parents=True, exist_ok=True)
@@ -1408,6 +1414,12 @@ def scheduler_loop():
 @app.on_event("startup")
 def start_scheduler():
     global _scheduler_started
+
+    enabled = os.getenv("CORTAAI_SCHEDULER_ENABLED", "1").strip().lower()
+    if enabled in {"0", "false", "no", "off"}:
+        print("[scheduler] Agendador interno desativado.", flush=True)
+        return
+
     if _scheduler_started:
         return
     _scheduler_started = True
