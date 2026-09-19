@@ -96,7 +96,7 @@ export default function Processing() {
               ? worker.busy
                 ? 'O processamento está ocupado com outro vídeo. Seu projeto permanece na fila e começa automaticamente assim que houver capacidade.'
                 : 'Tudo pronto. A análise começará automaticamente.'
-              : 'O mecanismo de processamento está temporariamente indisponível. Seu projeto continua salvo na fila e será retomado quando o serviço voltar.'}
+              : 'O processamento online está iniciando. Seu projeto permanece salvo na fila e começa automaticamente assim que o mecanismo estiver disponível.'}
           </div>
         )}
 
