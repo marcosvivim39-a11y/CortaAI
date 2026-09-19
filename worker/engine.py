@@ -46,6 +46,56 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 WHISPER_MODEL = os.getenv("WHISPER_MODEL", "base").strip()
 POLL_SECONDS = int(os.getenv("POLL_SECONDS", "4"))
 
+WHISPER_MODEL_NAMES = {
+    "tiny.en", "tiny", "base.en", "base", "small.en", "small",
+    "medium.en", "medium", "large-v1", "large-v2", "large-v3", "large",
+    "distil-large-v2", "distil-medium.en", "distil-small.en",
+    "distil-large-v3", "distil-large-v3.5", "large-v3-turbo", "turbo",
+}
+
+
+def resolve_whisper_model(value: str) -> str:
+    raw = (value or "base").strip() or "base"
+
+    # Mantem o modelo local configurado no Windows quando a pasta existe.
+    candidate = Path(raw)
+    if candidate.exists():
+        return str(candidate)
+
+    # No deploy Linux/Modal, um caminho local do Windows salvo no .env nao existe.
+    # Nesse caso recupera o tamanho do modelo pelo nome da pasta, por exemplo:
+    # D:\\CortaAI\\models\\faster-whisper-base -> base
+    normalized = raw.replace("\\", "/").rstrip("/")
+    leaf = normalized.rsplit("/", 1)[-1].lower()
+
+    for prefix in ("faster-whisper-", "whisper-"):
+        if leaf.startswith(prefix):
+            inferred = leaf[len(prefix):]
+            if inferred in WHISPER_MODEL_NAMES:
+                print(
+                    f"[engine] Modelo local '{raw}' indisponivel neste ambiente; "
+                    f"usando '{inferred}' pelo catalogo do faster-whisper.",
+                    flush=True,
+                )
+                return inferred
+
+    if raw in WHISPER_MODEL_NAMES:
+        return raw
+
+    # Mantem o engine online mesmo quando o .env aponta para um caminho
+    # pertencente a outra maquina.
+    if (
+        re.match(r"^[A-Za-z]:[\\/]", raw)
+        or raw.startswith(("/", "\\"))
+    ):
+        print(
+            f"[engine] Caminho de Whisper '{raw}' indisponivel; usando 'base'.",
+            flush=True,
+        )
+        return "base"
+
+    return raw
+
 HEARTBEAT_SECONDS = max(3, int(os.getenv("WORKER_HEARTBEAT_SECONDS", "5")))
 STALE_JOB_SECONDS = max(60, int(os.getenv("WORKER_STALE_JOB_SECONDS", "120")))
 WORKER_ID = (
@@ -200,8 +250,9 @@ def acquire_engine_lock():
 def ensure_model():
     global MODEL
     if MODEL is None:
-        print(f"[engine] Carregando Whisper '{WHISPER_MODEL}' (primeira vez pode baixar o modelo)...", flush=True)
-        MODEL = WhisperModel(WHISPER_MODEL, device="cpu", compute_type="int8")
+        model_ref = resolve_whisper_model(WHISPER_MODEL)
+        print(f"[engine] Carregando Whisper '{model_ref}' (primeira vez pode baixar o modelo)...", flush=True)
+        MODEL = WhisperModel(model_ref, device="cpu", compute_type="int8")
     return MODEL
 
 def update_job(job_id, **fields):
