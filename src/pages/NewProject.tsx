@@ -722,7 +722,16 @@ export default function NewProject() {
             {youtubeMessage && <div className="queue-note">{youtubeMessage}</div>}
 
             {youtubeFallbackActive && (
-              <div style={{ marginTop: 12 }}>
+              <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn-soft wide"
+                  disabled={busy}
+                  onClick={importYoutube}
+                >
+                  Tentar novamente
+                </button>
+
                 <button
                   type="button"
                   className="btn-primary wide"
