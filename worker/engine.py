@@ -1545,6 +1545,26 @@ def select_best_with_ai(segments, count, target_duration, range_start, range_end
             if len(chosen) >= int(count):
                 break
 
+    # A quantidade escolhida pelo usuario deve ser respeitada sempre que houver
+    # candidatos suficientes. As passadas anteriores priorizam diversidade; esta
+    # ultima apenas relaxa a sobreposicao para nao entregar, por exemplo, 3 cortes
+    # quando foram solicitados 5.
+    if len(chosen) < int(count):
+        for candidate in pool:
+            if any(
+                abs(float(candidate["start"]) - float(existing["start"])) < 0.05
+                and abs(float(candidate["end"]) - float(existing["end"])) < 0.05
+                for existing in chosen
+            ):
+                continue
+
+            fallback = dict(candidate)
+            fallback["selection_source"] = "heuristic_fill"
+            chosen.append(fallback)
+
+            if len(chosen) >= int(count):
+                break
+
     chosen = chosen[:max(1, int(count))]
     chosen.sort(key=lambda row: row["start"])
 
