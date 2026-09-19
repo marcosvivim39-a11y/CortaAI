@@ -1,6 +1,30 @@
 import { supabase } from '../lib/supabase'
 import type { JobRow, ProcessingSettings, ProjectRow, VideoRow, ClipRow } from '../types/project'
 
+function supabaseError(error: unknown, fallback: string): Error {
+  if (error instanceof Error) return error
+
+  if (error && typeof error === 'object') {
+    const value = error as {
+      message?: unknown
+      details?: unknown
+      hint?: unknown
+      code?: unknown
+    }
+
+    const parts = [
+      typeof value.message === 'string' ? value.message : '',
+      typeof value.details === 'string' ? value.details : '',
+      typeof value.hint === 'string' ? value.hint : '',
+      typeof value.code === 'string' ? `código ${value.code}` : '',
+    ].filter(Boolean)
+
+    if (parts.length) return new Error(parts.join(' • '))
+  }
+
+  return new Error(fallback)
+}
+
 export async function createProject(name: string): Promise<ProjectRow> {
   const { data: auth } = await supabase.auth.getUser()
   if (!auth.user) throw new Error('Usuário não autenticado.')
@@ -15,7 +39,7 @@ export async function createProject(name: string): Promise<ProjectRow> {
     .select('*')
     .single()
 
-  if (error) throw error
+  if (error) throw supabaseError(error, 'Não foi possível criar o projeto no banco.')
   return data as ProjectRow
 }
 
@@ -41,7 +65,7 @@ export async function createVideoRecord(input: {
     .select('*')
     .single()
 
-  if (error) throw error
+  if (error) throw supabaseError(error, 'Não foi possível registrar o vídeo no banco.')
   return data as VideoRow
 }
 
@@ -67,7 +91,7 @@ export async function createJob(input: {
     .select('*')
     .single()
 
-  if (error) throw error
+  if (error) throw supabaseError(error, 'Não foi possível criar o job de processamento.')
 
   await supabase
     .from('projects')
