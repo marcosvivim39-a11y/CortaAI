@@ -10,12 +10,22 @@ from xml.etree import ElementTree
 import requests
 
 
-TRENDS_DIR = Path(
-    os.getenv(
-        "CORTAAI_TRENDS_DIR",
-        r"D:\CortaAI\trends",
-    )
-)
+def _default_trends_dir() -> Path:
+    configured = str(os.getenv("CORTAAI_TRENDS_DIR", "") or "").strip()
+    if configured:
+        return Path(configured)
+
+    data_dir = str(os.getenv("CORTAAI_DATA_DIR", "") or "").strip()
+    if data_dir:
+        return Path(data_dir) / "trends"
+
+    if os.name == "nt":
+        return Path(r"D:\CortaAI\trends")
+
+    return Path("/data/trends")
+
+
+TRENDS_DIR = _default_trends_dir()
 
 TRENDS_DIR.mkdir(
     parents=True,

@@ -54,9 +54,15 @@ def _default_data_dir() -> Path:
     configured = _env("CORTAAI_RADAR_DIR")
     if configured:
         return Path(configured)
+
+    data_dir = _env("CORTAAI_DATA_DIR")
+    if data_dir:
+        return Path(data_dir) / "radar"
+
     if os.name == "nt":
         return Path(r"D:\CortaAI\radar")
-    return ROOT / "radar_data"
+
+    return Path("/data/radar")
 
 
 RADAR_DIR = _default_data_dir()

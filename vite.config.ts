@@ -1,5 +1,18 @@
-﻿import { defineConfig } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const proxy = {
+  '/cortaai-api': {
+    target: 'http://127.0.0.1:8000',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/cortaai-api/, ''),
+  },
+  '/cortaai-radar': {
+    target: 'http://127.0.0.1:8001',
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/cortaai-radar/, ''),
+  },
+}
 
 export default defineConfig({
   plugins: [react()],
@@ -7,21 +20,13 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
-
-    // STAGING TEMPORARIO via Cloudflare Tunnel
     allowedHosts: true,
+    proxy,
+  },
 
-    proxy: {
-      '/cortaai-api': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/cortaai-api/, ''),
-      },
-      '/cortaai-radar': {
-        target: 'http://127.0.0.1:8001',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/cortaai-radar/, ''),
-      },
-    },
+  preview: {
+    host: '0.0.0.0',
+    allowedHosts: true,
+    proxy,
   },
 })

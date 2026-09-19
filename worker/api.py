@@ -35,12 +35,22 @@ if not SUPABASE_URL or not SUPABASE_KEY:
 
 sb = create_client(SUPABASE_URL, SUPABASE_KEY)
 
-VIDEOS_DIR = Path(r"D:\CortaAI\videos")
-CUTS_DIR = Path(r"D:\CortaAI\cortes")
-EDITOR_STATES_DIR = Path(r"D:\CortaAI\editor_states")
-SCHEDULES_DIR = Path(r"D:\CortaAI\schedules")
+def _default_data_dir() -> Path:
+    configured = os.getenv("CORTAAI_DATA_DIR", "").strip()
+    if configured:
+        return Path(configured)
+    if os.name == "nt":
+        return Path(r"D:\CortaAI")
+    return Path("/data")
+
+
+DATA_DIR = _default_data_dir()
+VIDEOS_DIR = DATA_DIR / "videos"
+CUTS_DIR = DATA_DIR / "cortes"
+EDITOR_STATES_DIR = DATA_DIR / "editor_states"
+SCHEDULES_DIR = DATA_DIR / "schedules"
 SCHEDULES_FILE = SCHEDULES_DIR / "schedules.json"
-PREVIEW_CACHE_DIR = Path(r"D:\CortaAI\preview_cache")
+PREVIEW_CACHE_DIR = DATA_DIR / "preview_cache"
 ENGINE_STATUS_FILE = ROOT / "runtime" / "engine_status.json"
 
 for directory in (VIDEOS_DIR, CUTS_DIR, EDITOR_STATES_DIR, SCHEDULES_DIR, PREVIEW_CACHE_DIR):

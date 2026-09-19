@@ -24,10 +24,22 @@ from supabase import create_client
 from faster_whisper import WhisperModel
 
 ROOT = Path(__file__).resolve().parent
-VIDEOS_DIR = Path(r"D:\CortaAI\videos")
-CUTS_DIR = Path(r"D:\CortaAI\cortes")
-CUTS_DIR.mkdir(parents=True, exist_ok=True)
 load_dotenv(ROOT / ".env")
+
+
+def _default_data_dir() -> Path:
+    configured = os.getenv("CORTAAI_DATA_DIR", "").strip()
+    if configured:
+        return Path(configured)
+    if os.name == "nt":
+        return Path(r"D:\CortaAI")
+    return Path("/data")
+
+
+DATA_DIR = _default_data_dir()
+VIDEOS_DIR = DATA_DIR / "videos"
+CUTS_DIR = DATA_DIR / "cortes"
+CUTS_DIR.mkdir(parents=True, exist_ok=True)
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip()
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()

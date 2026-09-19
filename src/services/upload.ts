@@ -31,7 +31,7 @@ export type YoutubeImportResult = {
 function getApiUrl() {
   return (
     import.meta.env.VITE_CORTAAI_API_URL ||
-    'http://127.0.0.1:8000'
+    '/cortaai-api'
   ).replace(/\/$/, '')
 }
 
