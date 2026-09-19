@@ -924,7 +924,7 @@ export default function NewProject() {
 
           <div className="credit-model-note">
             <strong>Créditos por resultado</strong>
-            <span>Cada corte concluído consome 1 crédito. Nesta versão, você pode gerar até 3 cortes por análise.</span>
+            <span>Cada corte concluído consome 1 crédito. A quantidade gerada respeita o saldo de créditos disponível.</span>
           </div>
 
           <div className="form-grid">
@@ -933,6 +933,12 @@ export default function NewProject() {
               <select value={clipsCount} onChange={e => setClipsCount(Number(e.target.value))}>
                 <option value={1}>1 corte</option>
                 <option value={3}>3 cortes</option>
+                <option value={5}>5 cortes</option>
+                <option value={6}>6 cortes</option>
+                <option value={8}>8 cortes</option>
+                <option value={10}>10 cortes</option>
+                <option value={15}>15 cortes</option>
+                <option value={20}>20 cortes</option>
               </select>
             </label>
 
