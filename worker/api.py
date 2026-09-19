@@ -23,6 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from supabase import create_client
 from smart_reframe import analyze_vertical_reframe, vertical_blur_filter, vertical_crop_filter
+from youtube_provider import classify_youtube_error, download_with_retry
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
@@ -1839,8 +1840,29 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             message="Preparando download do YouTube...",
         )
 
-        with yt_dlp.YoutubeDL(options) as ydl:
-            info = ydl.extract_info(url, download=True)
+        def on_retry(next_attempt, classified):
+            message = (
+                f"{classified.get('message') or 'Falha temporária no YouTube'} "
+                f"Tentativa {next_attempt} de 2..."
+            )
+            _set_youtube_import_job(
+                job_id,
+                status="starting",
+                progress=0.0,
+                message=message,
+            )
+            print(
+                f"[youtube:{job_id}] Retry controlado: tentativa {next_attempt}/2",
+                flush=True,
+            )
+
+        info = download_with_retry(
+            url,
+            options,
+            attempts=2,
+            retry_delay_seconds=4,
+            on_retry=on_retry,
+        )
 
         candidates = []
         for candidate in project_dir.glob(f"youtube_{import_id}.*"):
@@ -1890,34 +1912,12 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
                 pass
 
         error_text = str(exc)
-        error_lower = error_text.lower()
-
-        if (
-            "sign in to confirm you" in error_lower
-            and "not a bot" in error_lower
-        ):
-            public_message = (
-                "O YouTube bloqueou a importação automática deste vídeo "
-                "no servidor com uma verificação anti-bot."
-            )
-        elif "video unavailable" in error_lower:
-            public_message = (
-                "Este vídeo está indisponível para importação pelo servidor do CortaAI."
-            )
-        elif "private video" in error_lower:
-            public_message = "Este vídeo é privado e não pode ser importado."
-        elif "members-only" in error_lower or "members only" in error_lower:
-            public_message = "Este vídeo é exclusivo para membros e não pode ser importado."
-        else:
-            public_message = (
-                "A importação do YouTube falhou no servidor. "
-                "Consulte os logs para ver o erro técnico."
-            )
+        classified = classify_youtube_error(exc)
 
         _set_youtube_import_job(
             job_id,
             status="error",
-            message=public_message,
+            message=str(classified.get("message") or "Não foi possível importar este vídeo do YouTube."),
             error=error_text,
         )
 
