@@ -252,3 +252,127 @@
     grid-template-columns: 1fr;
   }
 }
+/* ===== RADAR / EM ALTA - TEMA NEURAL ===== */
+.neural-main .radar-page {
+  color: #eaf7f5 !important;
+}
+
+.neural-main .radar-hero {
+  background: linear-gradient(145deg, rgba(19,216,196,.10), #080e14 72%) !important;
+  border-color: rgba(19,216,196,.20) !important;
+}
+
+.neural-main .radar-hero p,
+.neural-main .radar-eyebrow,
+.neural-main .radar-section-kicker,
+.neural-main .radar-section-heading > span,
+.neural-main .radar-card-meta,
+.neural-main .radar-card-body > p,
+.neural-main .radar-hero-stats span {
+  color: #899ba3 !important;
+}
+
+.neural-main .radar-hero-stats div,
+.neural-main .radar-search,
+.neural-main .radar-sort,
+.neural-main .radar-refresh,
+.neural-main .radar-control-panel,
+.neural-main .radar-card,
+.neural-main .radar-modal {
+  background: #080e14 !important;
+  border-color: rgba(19,216,196,.15) !important;
+  color: #eaf7f5 !important;
+}
+
+.neural-main .radar-category-strip button {
+  background: #0a1016 !important;
+  color: #c8d6d9 !important;
+  border-color: rgba(255,255,255,.09) !important;
+}
+
+.neural-main .radar-category-strip button.active {
+  background: #13d8c4 !important;
+  color: #001815 !important;
+  border-color: #13d8c4 !important;
+}
+
+.neural-main .radar-category-icon {
+  background: rgba(19,216,196,.09) !important;
+  color: #13d8c4 !important;
+}
+
+.neural-main .radar-card-metrics span {
+  background: rgba(19,216,196,.07) !important;
+  color: #9aabb1 !important;
+}
+
+.neural-main .radar-control-actions button,
+.neural-main .radar-card-actions button,
+.neural-main .radar-modal-actions button,
+.neural-main .radar-back-library,
+.neural-main .radar-search-more button,
+.neural-main .radar-search-button {
+  background: #101820 !important;
+  color: #eaf7f5 !important;
+  border-color: rgba(255,255,255,.10) !important;
+}
+
+.neural-main .radar-control-actions button.primary,
+.neural-main .radar-card-actions button.primary,
+.neural-main .radar-modal-actions button.primary,
+.neural-main .radar-search-more button,
+.neural-main .radar-search-button {
+  background: #13d8c4 !important;
+  color: #001815 !important;
+  border-color: #13d8c4 !important;
+}
+
+.neural-main .radar-search input {
+  color: #eaf7f5 !important;
+}
+
+.neural-main .radar-score.hot,
+.neural-main .radar-score.good {
+  background: #101820 !important;
+  color: #eaf7f5 !important;
+  border-color: rgba(19,216,196,.18) !important;
+}
+
+.neural-main .radar-modal-info-grid div {
+  border-color: rgba(19,216,196,.15) !important;
+}
+
+.neural-main .radar-modal-badges > span:not(.radar-score) {
+  background: #101820 !important;
+  color: #c8d6d9 !important;
+}
+
+.neural-main .radar-modal-headline {
+  background: #092522 !important;
+  color: #eafffc !important;
+}
+
+/* Radar - estados de carregamento/vazio no tema Neural */
+.neural-main .radar-loading,
+.neural-main .radar-empty {
+  background: #080e14 !important;
+  color: #eaf7f5 !important;
+  border-color: rgba(19,216,196,.15) !important;
+}
+
+.neural-main .radar-loading svg,
+.neural-main .radar-empty-icon {
+  color: #13d8c4 !important;
+}
+
+.neural-main .radar-notice {
+  background: rgba(19,216,196,.07) !important;
+  color: #bfe9e4 !important;
+  border-color: rgba(19,216,196,.20) !important;
+}
+
+.neural-main .radar-error {
+  background: #261014 !important;
+  color: #ff9eae !important;
+  border-color: rgba(255,90,120,.25) !important;
+}
