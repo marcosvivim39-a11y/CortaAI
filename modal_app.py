@@ -53,6 +53,68 @@ def _prepare_worker_imports() -> None:
     os.chdir(WORKER)
 
 
+def _wait_for_job_video(engine, job, timeout_seconds: int = 45) -> None:
+    video_id = str(job.get("video_id") or "")
+    if not video_id:
+        return
+
+    rows = (
+        engine.sb.table("videos")
+        .select("storage_path,size_bytes,user_id,project_id")
+        .eq("id", video_id)
+        .limit(1)
+        .execute()
+        .data
+        or []
+    )
+    if not rows:
+        return
+
+    video = rows[0]
+    storage_path = str(video.get("storage_path") or "")
+    if not storage_path.startswith("local://"):
+        return
+
+    expected_size = max(0, int(video.get("size_bytes") or 0))
+    deadline = time.time() + max(5, int(timeout_seconds))
+    last_size = -1
+
+    while True:
+        try:
+            data_volume.reload()
+        except Exception as exc:
+            print(f"[modal-engine] Volume reload pendente: {exc}", flush=True)
+
+        try:
+            source = engine._owned_local_video_path(
+                storage_path[8:],
+                video.get("user_id"),
+                video.get("project_id"),
+            )
+            if source.exists() and source.is_file():
+                current_size = int(source.stat().st_size)
+                last_size = current_size
+                if current_size > 0 and (
+                    expected_size <= 0 or current_size >= expected_size
+                ):
+                    print(
+                        f"[modal-engine] Video sincronizado: {current_size} bytes.",
+                        flush=True,
+                    )
+                    return
+        except Exception as exc:
+            print(f"[modal-engine] Aguardando video sincronizar: {exc}", flush=True)
+
+        if time.time() >= deadline:
+            raise RuntimeError(
+                "O vídeo ainda não terminou de sincronizar com o armazenamento "
+                f"persistente (esperado={expected_size}, atual={last_size}). "
+                "Tente iniciar a análise novamente em alguns segundos."
+            )
+
+        time.sleep(3)
+
+
 @app.function(
     image=image,
     secrets=[runtime_secret],
@@ -115,6 +177,13 @@ def engine_tick():
 
         engine.start_worker_heartbeat()
         engine._set_worker_state("busy", job.get("id"))
+        engine.update_job(
+            job["id"],
+            status="preparing",
+            progress=max(2, int(job.get("progress") or 0)),
+            current_step="Sincronizando vídeo para processamento online",
+        )
+        _wait_for_job_video(engine, job)
 
         threading.Thread(
             target=_commit_volume_forever,
