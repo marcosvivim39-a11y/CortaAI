@@ -170,6 +170,14 @@ def validate_project_id(project_id: str) -> str:
     return value
 
 
+def _local_storage_uri(path: Path, user_id, project_id) -> str:
+    filename = Path(path).name
+    return (
+        "local://D:/CortaAI/videos/"
+        f"{user_id}/{project_id}/{filename}"
+    )
+
+
 def _owned_local_video_path(raw_path, user_id, project_id) -> Path:
     root = (
         VIDEOS_DIR
@@ -177,7 +185,25 @@ def _owned_local_video_path(raw_path, user_id, project_id) -> Path:
         / str(project_id)
     ).resolve()
 
-    candidate = Path(str(raw_path)).resolve()
+    raw = str(raw_path or "").strip().replace("\\", "/")
+    legacy_prefix = (
+        "D:/CortaAI/videos/"
+        f"{user_id}/{project_id}/"
+    )
+
+    if raw.lower().startswith(legacy_prefix.lower()):
+        relative = raw[len(legacy_prefix):]
+        parts = [part for part in relative.split("/") if part]
+
+        if not parts or any(part in (".", "..") for part in parts):
+            raise HTTPException(
+                status_code=403,
+                detail="Caminho local fora da pasta permitida.",
+            )
+
+        candidate = root.joinpath(*parts).resolve()
+    else:
+        candidate = Path(str(raw_path)).resolve()
 
     try:
         candidate.relative_to(root)
@@ -1533,7 +1559,7 @@ async def upload_video(
 
     return {
         "ok": True,
-        "storage_path": f"local://{target}",
+        "storage_path": _local_storage_uri(target, user_id, project_id),
         "filename": target.name,
         "size_bytes": size,
     }
@@ -1781,7 +1807,7 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
 
         result = {
             "ok": True,
-            "storage_path": f"local://{target}",
+            "storage_path": _local_storage_uri(target, user_id, project_id),
             "filename": target.name,
             "size_bytes": target.stat().st_size,
             "youtube_id": (info or {}).get("id"),
@@ -2012,7 +2038,7 @@ def youtube_import(
 
     return {
         "ok": True,
-        "storage_path": f"local://{target}",
+        "storage_path": _local_storage_uri(target, user_id, project_id),
         "filename": target.name,
         "size_bytes": target.stat().st_size,
         "youtube_id": info.get("id"),
