@@ -1889,11 +1889,36 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
             except Exception:
                 pass
 
+        error_text = str(exc)
+        error_lower = error_text.lower()
+
+        if (
+            "sign in to confirm you" in error_lower
+            and "not a bot" in error_lower
+        ):
+            public_message = (
+                "O YouTube bloqueou a importação automática deste vídeo "
+                "no servidor com uma verificação anti-bot."
+            )
+        elif "video unavailable" in error_lower:
+            public_message = (
+                "Este vídeo está indisponível para importação pelo servidor do CortaAI."
+            )
+        elif "private video" in error_lower:
+            public_message = "Este vídeo é privado e não pode ser importado."
+        elif "members-only" in error_lower or "members only" in error_lower:
+            public_message = "Este vídeo é exclusivo para membros e não pode ser importado."
+        else:
+            public_message = (
+                "A importação do YouTube falhou no servidor. "
+                "Consulte os logs para ver o erro técnico."
+            )
+
         _set_youtube_import_job(
             job_id,
             status="error",
-            message="Não foi possível importar este vídeo do YouTube.",
-            error=str(exc),
+            message=public_message,
+            error=error_text,
         )
 
 
