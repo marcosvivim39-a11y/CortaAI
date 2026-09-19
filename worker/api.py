@@ -1100,7 +1100,88 @@ def publish_tiktok(clip: dict, caption: str):
                 timeout=300,
             )
         upload.raise_for_status()
-        return str(publish_id)
+
+        poll_seconds = max(
+            3.0,
+            min(30.0, float(os.getenv("TIKTOK_PUBLISH_POLL_SECONDS", "5") or "5")),
+        )
+        timeout_seconds = max(
+            30,
+            min(3600, int(os.getenv("TIKTOK_PUBLISH_TIMEOUT_SECONDS", "900") or "900")),
+        )
+        deadline = time.time() + timeout_seconds
+        last_status = "PROCESSING_UPLOAD"
+        transient_failures = 0
+
+        while time.time() < deadline:
+            try:
+                status_response = requests.post(
+                    "https://open.tiktokapis.com/v2/post/publish/status/fetch/",
+                    headers={
+                        "Authorization": f"Bearer {token}",
+                        "Content-Type": "application/json; charset=UTF-8",
+                    },
+                    json={"publish_id": publish_id},
+                    timeout=30,
+                )
+
+                if status_response.status_code == 429:
+                    time.sleep(max(10.0, poll_seconds))
+                    continue
+
+                if status_response.status_code >= 500:
+                    transient_failures += 1
+                    if transient_failures <= 3:
+                        time.sleep(poll_seconds)
+                        continue
+
+                status_response.raise_for_status()
+                transient_failures = 0
+
+                status_body = status_response.json() or {}
+                status_error = status_body.get("error") or {}
+                status_error_code = status_error.get("code")
+                if status_error_code not in (None, "", "ok"):
+                    raise RuntimeError(
+                        status_error.get("message")
+                        or status_error_code
+                    )
+
+                status_data = status_body.get("data") or {}
+                last_status = str(status_data.get("status") or "").strip().upper()
+
+                if last_status == "PUBLISH_COMPLETE":
+                    public_ids = (
+                        status_data.get("publicaly_available_post_id")
+                        or status_data.get("publicly_available_post_id")
+                        or []
+                    )
+                    if public_ids:
+                        return str(public_ids[0])
+                    return str(publish_id)
+
+                if last_status == "FAILED":
+                    reason = str(
+                        status_data.get("fail_reason")
+                        or "TikTok não informou o motivo."
+                    )
+                    raise RuntimeError(
+                        f"TikTok falhou ao publicar: {reason}"
+                    )
+
+            except requests.RequestException as exc:
+                transient_failures += 1
+                if transient_failures > 3:
+                    raise RuntimeError(
+                        f"Falha ao consultar o status da publicação no TikTok: {exc}"
+                    ) from exc
+
+            time.sleep(poll_seconds)
+
+        raise RuntimeError(
+            "TikTok ainda não confirmou a publicação "
+            f"(último status: {last_status or 'desconhecido'})."
+        )
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
