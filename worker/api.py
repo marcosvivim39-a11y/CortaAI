@@ -66,25 +66,6 @@ MAX_UPLOAD_MB = max(1, int(os.getenv("CORTAAI_MAX_UPLOAD_MB", "4096")))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 ALLOWED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 
-YOUTUBE_POT_SERVER_HOME = os.getenv(
-    "YOUTUBE_POT_SERVER_HOME",
-    "/opt/bgutil-ytdlp-pot-provider/server",
-).strip()
-
-
-def youtube_extractor_args():
-    args = {
-        "youtube": {
-            "player_client": ["mweb"],
-        },
-    }
-    if YOUTUBE_POT_SERVER_HOME:
-        args["youtubepot-bgutilscript"] = {
-            "server_home": [YOUTUBE_POT_SERVER_HOME],
-        }
-    return args
-
-
 _configured_origins = [
     item.strip()
     for item in os.getenv("CORTAAI_ALLOWED_ORIGINS", "").split(",")
@@ -1756,7 +1737,6 @@ def _run_youtube_import_job(job_id: str, user_id: str, project_id: str, url: str
         "merge_output_format": "mp4",
         "outtmpl": output_template,
         "noplaylist": True,
-        "extractor_args": youtube_extractor_args(),
         "js_runtimes": {
             "node": {},
         },
@@ -1919,7 +1899,6 @@ def youtube_info(
         "quiet": True,
         "no_warnings": True,
         "noplaylist": True,
-        "extractor_args": youtube_extractor_args(),
         "js_runtimes": {
             "node": {},
         },
@@ -1987,7 +1966,6 @@ def youtube_import(
         "merge_output_format": "mp4",
         "outtmpl": output_template,
         "noplaylist": True,
-        "extractor_args": youtube_extractor_args(),
         "js_runtimes": {
             "node": {},
         },

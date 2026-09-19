@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-       python3 python3-venv ffmpeg fonts-dejavu-core ca-certificates git \
+       python3 python3-venv ffmpeg fonts-dejavu-core ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -19,14 +19,6 @@ COPY worker/requirements.txt ./worker/requirements.txt
 RUN python3 -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install -r worker/requirements.txt
-
-# YouTube PO Token provider recomendado pelo yt-dlp para ambientes de datacenter.
-RUN git clone --depth 1 --branch 2.0.0 \
-      https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git \
-      /opt/bgutil-ytdlp-pot-provider \
-    && cd /opt/bgutil-ytdlp-pot-provider/server \
-    && npm ci \
-    && npx tsc
 
 COPY . .
 
