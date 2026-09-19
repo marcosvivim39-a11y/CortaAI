@@ -93,7 +93,6 @@ def web():
     },
     cpu=1.0,
     memory=4096,
-    ephemeral_disk=10240,
     max_containers=1,
     timeout=7200,
     schedule=modal.Cron("* * * * *"),
