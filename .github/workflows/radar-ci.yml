@@ -35,9 +35,12 @@ jobs:
 
       - name: Validate Python syntax
         run: |
+          python -m py_compile modal_app.py
           python -m py_compile worker/api.py
           python -m py_compile worker/engine.py
           python -m py_compile worker/radar_api.py
           python -m py_compile worker/semantic_ai.py
           python -m py_compile worker/trend_ai.py
           python -m py_compile worker/smart_reframe.py
+          python -m py_compile worker/youtube_provider.py
+          python -m py_compile worker/start_modal_web.py
